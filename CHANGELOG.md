@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- [Body pose](https://docs.dragonhound.dev/setup/body-pose/) now covers generating in a pose (smk762/argus-puppet#1): argus-darkroom's `pose` input (a photo it checks, or keypoints), pose-varied teasers in argus-mint (reviewed pose files), and argus-puppet's adherence check (did the image hold the pose), with a section on why pose copying is not identity memorisation and three more limits (keypoints have no source photo; the adherence threshold is uncalibrated; nothing has run against a real pose ControlNet). The argus-puppet, argus-darkroom and argus-mint docs are re-imported at their `dev` heads, which carry those features.
 - argus-echo under `/packages/echo/` (#28): its README, the contracts (`docs/api.md`, with the consent rules), the voice-cloning guide, the XTTS, Qwen and Whisper guides, Miso's API and configuration, and "Adding an engine", with a home-page entry.
 - argus-herald under `/packages/herald/` (#30): its README and `docs/*.md` (digests and assisted drafting, posts that aren't releases, platforms and scheduling, media and the clip registry, metrics, the privacy gate), with a home-page entry.
 - argus-retina under `/packages/retina/`: its README (the detector images, the HTTP contract, SingGuard, faces), with a home-page entry.

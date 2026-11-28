@@ -4,7 +4,7 @@ export const metadata = pageMetadata({
   title: "Body pose",
   path: "/setup/body-pose/",
   description:
-    "How argus-puppet's body-pose measurements feed curator, Studio and Cull, forge, proof and lens: pose coverage before training, pose collapse after it, and the limits of the numbers.",
+    "How argus-puppet's body pose runs through the suite: pose coverage before training, pose collapse and copying after it, generating in a chosen pose with darkroom and mint, checking the result held it, and the limits of the numbers.",
 });
 
 # Body pose
@@ -12,13 +12,15 @@ export const metadata = pageMetadata({
 [argus-puppet](/packages/puppet) finds the people in an image, places 133
 keypoints on each, and turns the main subject's body joints into numbers: how
 varied a set's poses are, whether one pose dominates it, and whether a LoRA's
-outputs sit suspiciously close to its training frames' poses. It also draws
-skeleton control images for a pose ControlNet. It has no Studio stage of its
-own. Curator, proof and lens call it over HTTP and keep only plain values (labels,
-cluster ids, scores), never keypoints.
+outputs sit suspiciously close to its training frames' poses. It also turns a
+pose back into conditioning: it draws skeleton control images for a pose
+ControlNet, and checks afterwards whether a generated image held the pose. It
+has no Studio stage of its own. Curator, proof and lens call it over HTTP and
+keep only plain values (labels, cluster ids, scores), never keypoints. Darkroom
+and mint are the two that carry a pose itself: the keypoints they generate from.
 
-The curator, proof, lens, forge, Studio and Cull integrations below are merged
-on each package's `dev` branch and arrive with its next release.
+The integrations below are merged on each package's `dev` branch and arrive with
+its next release.
 
 ## What puppet measures
 
@@ -77,6 +79,19 @@ Read these before acting on any pose number.
   (measured cost on the CPU: [models](/packages/puppet/models#measured-cost)).
 - **The pose library's age check fails closed.** See
   [below](#control-images-and-the-pose-library).
+- **A pose given as keypoints has no source photo.** Darkroom checks a pose
+  *photo* like any input image. Keypoints are numbers, so there is nothing to
+  scan, and nothing says where they came from: the source hash a caller states
+  is recorded, not verified. For poses taken from photos of real people, the
+  age check is the library's.
+- **The adherence threshold is not calibrated on real ControlNet output.** The
+  default (0.25, the cluster cut) accepted every synthetic figure re-drawn with
+  its limb angles off by up to 30 degrees, and 4% of pairs of *different*
+  poses. It is lenient. Read the distance over a batch from your own model
+  before gating on it; about 0.1 is a strict check
+  ([what 0.25 means](/packages/puppet/conditioning#checking-the-result-pose-adherence)).
+- **Nothing here has been run against a real pose ControlNet yet.** The darkroom
+  and mint paths are tested against stand-ins for ComfyUI and for each other.
 
 ## Where it fits
 
@@ -130,6 +145,31 @@ argus-proof gate eval_report.json --min-pose-diversity 0.3 --max-pose-cluster-sh
 
 See proof's [README](https://github.com/smk762/argus-proof/blob/dev/README.md#ci-acceptance-gate).
 
+### Pose copying is not identity memorisation
+
+Two different failures look alike from a distance, and puppet sees only one of
+them.
+
+- **Pose collapse** is a set problem: the outputs share one pose. It is measured
+  inside the output set (diversity, the largest cluster) and needs no training
+  data.
+- **Pose copying** is an output whose pose sits within 0.04 torso units of one
+  training frame's. It says the *body is held the same way*. It does not say the
+  image shows the same person, the same background or the same pixels. Standing
+  poses match each other all the time, which is why proof compares the outputs'
+  close-match share with the training set's own (each training frame against its
+  nearest other one) and flags only the excess.
+- **Identity memorisation** is the model reproducing one real training person.
+  That is a face question, and puppet measures no faces. Proof's leak scorer
+  answers it; the close pose pairs only tell it which output and training frame
+  to compare first.
+
+So a pose flag alone is a reason to look, and a pose match *plus* a face match
+on the same pair is the finding. A run that used pose conditioning will copy
+training poses on purpose if its poses were taken from the training set: use a
+separate pose library for generation when you want the copying number to mean
+anything.
+
 ### Captions that agree with the pose
 
 With `LENS_POSE_URL` set, lens's reconcile step checks posture words against
@@ -147,8 +187,8 @@ skeleton PNG at the generation size, for a pose ControlNet in your ComfyUI
 workflow. A pose library is built from a folder of images you're entitled to use,
 deduplicated and clustered, and `library sample` picks a batch of mutually
 distant poses, so a generation run covers several poses rather than one. See
-puppet's [conditioning page](/packages/puppet/conditioning). Darkroom and mint
-don't take a pose input yet.
+puppet's [conditioning page](/packages/puppet/conditioning). `POST /control`
+goes from an image straight to its control image in one call.
 
 `library build --age-check` sends each candidate image to curator's
 `POST /faces?body=true` (`ARGUS_PUPPET_AGE_URL`) and keeps it only when **every**
@@ -157,6 +197,63 @@ for, or one it can't reach curator about, is left out, and if nothing could be
 checked no library is written. Without the flag and the URL nothing is sent. Use
 it whenever the sources are real photographs
 ([the age fail-safe](/packages/puppet/index#privacy-and-the-age-fail-safe)).
+
+### Generating in a pose
+
+A pose ControlNet steers a generation into a body pose: it is shown a stick
+figure in the OpenPose colour convention and holds the generated person to it.
+[argus-darkroom](/packages/darkroom#pose-input), the suite's guarded generator,
+takes the pose with a generation request, one of two ways:
+
+- **A photo.** Darkroom extracts the pose. The photo is an input image like any
+  other: it gets every check an output gets, and only a photo that passes goes
+  on. Until then it has gone to the guards and nowhere else. Puppet then reads
+  the keypoints from it.
+- **Keypoints.** The pose is given directly, for example a pose-library entry.
+  There is no photo, so nothing is scanned.
+
+Either way puppet draws the keypoints, darkroom checks that what came back is a
+drawing of the generation's size (a handful of flat colours; a photograph has
+thousands), and that drawing is all ComfyUI gets. A request can never send a
+control image of its own: any picture would do as one, and nobody would have
+checked it. If the pose can't be read or drawn, the run fails; darkroom never
+generates without the pose it was asked for. The record keeps the skeleton, the
+ControlNet's hash and, for a photo, its hashes.
+
+A pose goes with text-to-image, image-to-image and inpainting. For inpainting a
+figure into part of a picture, the request names the region and the skeleton is
+drawn there, with black everywhere else.
+
+### Pose-varied teasers
+
+Left to itself, an inpainted figure takes whatever stance the model favours, so
+a project's teasers tend to show the same pose. In argus-mint a project can hold
+reviewed **pose files** (one person's keypoints, with a description and where
+they came from), approved like its scenes and lines, and each teaser can name
+one. Mint sends darkroom the keypoints and the scene's character area with the
+usual inpainting request. Only reviewed keypoints are sent, no prompt changes,
+and a figure is never painted without the pose its teaser names. `argus-mint
+teasers pose` writes a draft pose file from a puppet library entry. See mint's
+[projects page](https://github.com/smk762/argus-mint/blob/dev/docs/projects.md#poses).
+
+### Did the image hold the pose?
+
+A ControlNet does not always comply: low strength, a prompt that pulls the
+other way, or a hard pose give a figure that only roughly follows the skeleton,
+or follows it flipped. Puppet's **adherence** check compares the pose found in
+the generated image with the pose that was asked for
+(`POST /adherence`, `argus-puppet adherence`).
+
+- Each person asked for is matched to one person in the output, and the distance
+  between them is reported in torso units.
+- Left and right matter here, unlike in the set metrics: a figure with the other
+  arm raised did not do what was asked, and is reported as `mirrored`.
+- It compares pose shape only: not where the figure stands in the frame, its
+  size, hands or face.
+
+Darkroom runs it on every pose image it **releases** and records the answer as
+`pose_adherence`. It is a measurement, never a verdict: no outcome changes, and
+an image that was deleted or omitted is sent nowhere. Mint doesn't read it yet.
 
 ## Running it
 
@@ -179,7 +276,11 @@ control. Point the callers at it:
 | argus-curator | `ARGUS_CURATOR_PUPPET_URL` | The body-pose scan stage (`--no-body-pose` opts a scan out) |
 | argus-proof | `PROOF_PUPPET_URL` | The eval report's pose block; the gate is a separate opt-in |
 | argus-lens | `LENS_POSE_URL` | The reconcile pose verifier |
+| argus-darkroom | `ARGUS_DARKROOM_PUPPET_URL` | A request's `pose` input, and the adherence check. `ARGUS_DARKROOM_POSE_CONTROLNET` names the default ControlNet file, and the workflow directory needs `+pose` templates |
 | argus-puppet | `ARGUS_PUPPET_AGE_URL` | Curator's URL, for `library build --age-check` only |
+
+Mint needs no puppet URL: it reaches puppet through darkroom. Every caller also
+falls back to the suite-wide `ARGUS_PUPPET_URL`.
 
 Use `http://<GPU_HOST>:8220` (or the compose service name) when puppet runs on
 another machine. Studio's compose doesn't run puppet yet. Images, every
