@@ -215,8 +215,8 @@
       "package": "argus-puppet",
       "repo": "smk762/argus-puppet",
       "branch": "dev",
-      "commit": "0d2aeead7c9c2260bad67f14484e105f85a56bf1",
-      "version": "0.4.0",
+      "commit": "f10f47914f7030d15f01af57f5925c44792b7274",
+      "version": "0.4.1.dev12+gf10f479",
       "pages": [
         {
           "file": "README.md",
@@ -266,15 +266,15 @@
       ],
       "held": [],
       "files": {
-        "src/content/packages/puppet/docs/cli.md": "6fd80f9e64e6e842439129357d06960f1408e89c8a65b73033e3ce2674ed68d8",
-        "src/content/packages/puppet/docs/conditioning.md": "3f7f286a3e3956fbee0255e800cfe5d6122ca181e3d4eff9d6edb30ea9830bb1",
-        "src/content/packages/puppet/docs/deploy.md": "12d08eb2adeb9565185b3d34c3a27f4968a950bb6a2bef8af122fab43548b1d1",
-        "src/content/packages/puppet/docs/index.md": "86673dc52d178f54ffccb0a28f2f1803b861c345096246dd00d90be31fabaf71",
+        "src/content/packages/puppet/docs/cli.md": "26132cc9ba34d87ba34ee2d6c6ab7c22be8a0954ae952f8ce5a2a55a05ad6838",
+        "src/content/packages/puppet/docs/conditioning.md": "a00c681fc00bd4a8dc0f32fe791bae4a7cb2cfb88d5ff41b6eab103436b77889",
+        "src/content/packages/puppet/docs/deploy.md": "01bc1db935aeef05e97e0f761d9fb79eb1fe242cd12e647355dd6b34f33f4972",
+        "src/content/packages/puppet/docs/index.md": "11e0728fbc70f0d50aa8b437fb9a0952653f728449bc3bd65fa3b51e340ea97e",
         "src/content/packages/puppet/docs/metrics.md": "db85334271259f23eee9317ea4f0e983e03c02aacb273b3175281e1baee0821e",
         "src/content/packages/puppet/docs/models.md": "889ca89e057431ca91df98359bb4cc1bb7ebc8e64d111db352257f4977962f49",
-        "src/content/packages/puppet/docs/pose-vector.md": "c67cedc884dad1814740bd7912d2eb6180fb05225fa2eea12b42b63bf1fad48b",
-        "src/content/packages/puppet/docs/server.md": "6aa92edb712bb454cde4e5a51a993866abc9c482c6d408d7e8fb144d50eb0ec0",
-        "src/content/packages/puppet/README.md": "5727c3898d1301cc9fb30e79b5348890adf3e5df7ec9dce3d0d05af287562e48"
+        "src/content/packages/puppet/docs/pose-vector.md": "eef23dd6f5026a906a901af2ad2b454888665b5f3d6ba6e3eebfa7f0dd203513",
+        "src/content/packages/puppet/docs/server.md": "760f5655b2c3a260703ee3a51fba76a4fe9831717cac715a4b192169ad6cbc43",
+        "src/content/packages/puppet/README.md": "401513ef87e78330845636f5130ab0bd39cf4954cd1f46d1455624faa1a53f81"
       }
     },
     "atlas": {
@@ -349,8 +349,8 @@
       "package": "argus-darkroom",
       "repo": "smk762/argus-darkroom",
       "branch": "dev",
-      "commit": "34fa4e29c4e758754b0eb4bc4b4d6cea5c5aed08",
-      "version": "0.3.1.dev6+g34fa4e2",
+      "commit": "67173c722be8926df73fdf793b9261b6d6046c1f",
+      "version": "0.3.1.dev26+g67173c7",
       "pages": [
         {
           "file": "README.md",
@@ -365,16 +365,16 @@
       ],
       "held": [],
       "files": {
-        "src/content/packages/darkroom/README.md": "51bb2d533946f9abb472e48f6a536fdc57bdff7da5fddae6d8c64da05514f49b",
-        "src/content/packages/darkroom/spec.md": "8aa34f2dc4d0e01dedb522f62e32ddf152f45ba8e00c15d6bb5c884409a7b1d9"
+        "src/content/packages/darkroom/README.md": "572571fb6d09f7dc64b97f664f249248148f6c1670c505afa72c893b42a672cc",
+        "src/content/packages/darkroom/spec.md": "bf9b624864f16505bcb4d864212d35374d7d2e15638aeda9acb77fe53605051c"
       }
     },
     "mint": {
       "package": "argus-mint",
       "repo": "smk762/argus-mint",
       "branch": "dev",
-      "commit": "ed4930fc779e56513e12b4877c7b3a213c83a1be",
-      "version": "0.3.1.dev11+ged4930f",
+      "commit": "00e4fd1763cff77f46d36fac7b6de6ce475eab8d",
+      "version": "0.3.2.dev11+g00e4fd1",
       "pages": [
         {
           "file": "README.md",
@@ -419,14 +419,14 @@
       ],
       "held": [],
       "files": {
-        "src/content/packages/mint/docs/api.md": "e739d05c15736d86e218d0fcd994e55ee0ac40371e541cf5e3ca8b39a711742a",
+        "src/content/packages/mint/docs/api.md": "4b15b8c86b1cc9bef5a677d94bb6f3d2b540b765cada527671b18cbf367c1b0b",
         "src/content/packages/mint/docs/catalogue.md": "823c3b7d64cfad76dd2c7957bf8549797ef9f8110f3601ad121c3224dc461678",
-        "src/content/packages/mint/docs/cli.md": "0d5a4b10290eccbad5e243dab80b9d9e301f5fb428b5f9f698f20864101bb28a",
+        "src/content/packages/mint/docs/cli.md": "01ec3c36e3d79505f316b08b773f74ac4c3daebee93d13a36ba0606a30b44a3f",
         "src/content/packages/mint/docs/customise.md": "c6dd23ff5905dd9918c89d9566e1f47b5457541ef2a6adf8d717ab4f9fd4b029",
-        "src/content/packages/mint/docs/deploy.md": "be395d12c06be94a1936907fe98b37be3cb958ffda3414ef702ec7b309576c14",
+        "src/content/packages/mint/docs/deploy.md": "d14eff5259b7044b248ac4edeeb000652436b69b92585b0aa58e239d842c93b8",
         "src/content/packages/mint/docs/drafts.md": "660ab17f48bac28345d7e8e8e2b3dc243e4980add1610332c7ddad7813e7dbf4",
         "src/content/packages/mint/docs/review.md": "372a6a600f428730990991bf0aadbdc7bad2bec713294786e05e091ef8268bc4",
-        "src/content/packages/mint/README.md": "dea08bb6aeef4a97e4a7786c419b334fde0125df6860ba76922d20b693db6098"
+        "src/content/packages/mint/README.md": "e533ea76b203b0eeedca8a1d4484ffeca630f7396716eca59c3582046608d537"
       }
     },
     "survey": {

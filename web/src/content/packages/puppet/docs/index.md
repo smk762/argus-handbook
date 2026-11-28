@@ -61,9 +61,11 @@ are geometry rules, tested on synthetic figures only; read [metrics.md](metrics.
 cannot tell apart. Puppet's primary person follows curator's primary-face rule, and `POST /pose?face=x,y,w,h`
 takes curator's primary face as a hint ([server.md](server.md#the-primary-subject)).
 
-**Generators: a pose input for ControlNet.** (argus-darkroom has no pose input yet.) `POST /render` (or `render_png`) turns a sidecar into a control
+**Generators: a pose input for ControlNet.** `POST /render` (or `render_png`) turns a sidecar into a control
 image at the generation size; a pose library gives a diverse batch. [conditioning.md](conditioning.md) covers the
 colour convention, sizing, and why the source photo, not the skeleton, is what the input checks apply to.
+argus-darkroom's `pose` input is the suite's generator: it is given a source photo (which it checks, then reads with
+`POST /pose`) or keypoints, and has `POST /render` draw the skeleton ([conditioning.md](conditioning.md#argus-darkroom)).
 
 **Operators.** [deploy.md](deploy.md) for the images, the model volume and every environment variable;
 [server.md](server.md#security-model) for what the service exposes; [models.md](models.md) for fetching and
@@ -99,8 +101,10 @@ for every face and every body it finds.
 An estimate is a model's reading of an image, never a person's stated age.
 
 **Nothing is sent anywhere without both the flag and a configured URL.** The URL comes only from
-`ARGUS_PUPPET_AGE_URL` (curator's base URL), never from a request or an argument; `--age-check` without it is an
-error. The call has a per-read timeout and an overall deadline, allows exactly the configured host, and does not
+the settings, never from a request or an argument: `ARGUS_PUPPET_AGE_URL` (curator's base URL), or, when that is
+unset, the suite-wide `ARGUS_CURATOR_URL` (from the environment or the
+[suite settings file](deploy.md#the-suite-settings-file)). `--age-check` with neither is an error, and so is a value
+that is not an `http(s)` URL: it is never read as "no URL". The call has a per-read timeout and an overall deadline, allows exactly the configured host, and does not
 follow redirects. The HTTP service has no route that runs the age check.
 
 Use the check whenever a library's sources are real photographs. Public-domain, CC0 or synthetic sources are still
