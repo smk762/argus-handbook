@@ -284,6 +284,44 @@ describe("the imported pages' markdown elements", () => {
   });
 });
 
+describe("a before/after image group", () => {
+  const atlas = packageDocs("atlas")!;
+  const readme = atlas.pages.find((page) => page.slug === "")!;
+  const img = (name: string) => `https://raw.githubusercontent.com/${atlas.repo}/main/docs/img/${name}`;
+  const render = (markdown: string) => {
+    const { plugin } = packageDoc(atlas, readme);
+    return renderToStaticMarkup(
+      createElement(ReactMarkdown, { remarkPlugins: [remarkGfm, plugin], skipHtml: true, components: COMPONENTS }, markdown),
+    );
+  };
+
+  it("becomes one slider across GitHub's <details>, the variant listed first on top", () => {
+    const markup = render(
+      [
+        `![Styles: seven prompts](${img("garda-1-styles.jpg")})`,
+        "<details>\n<summary>More</summary>",
+        `![Before: the hillshade](${img("garda-1-checkpoints.jpg")})\n![Denoise: three strengths](${img("garda-1-denoise.jpg")})`,
+        "</details>",
+        "After it.",
+      ].join("\n\n"),
+    );
+    expect(markup.match(/<figure/g)).toHaveLength(1);
+    expect(markup.match(/type="range"/g)).toHaveLength(2); // the page's slider and the enlarged one
+    expect(markup).toMatch(/aria-pressed="true"[^>]*>(?:(?!<\/button>).)*Styles/);
+    expect(markup).toContain(">Denoise<");
+    expect(markup).toContain("After it.");
+    expect(markup).not.toMatch(/\sstyle="/);
+  });
+
+  it("needs exactly one Before image and one other", () => {
+    expect(render(`![Before: alone](${img("garda-1-styles.jpg")})`)).not.toContain("<figure");
+    expect(render(`![One](${img("garda-1-styles.jpg")})\n![Two](${img("garda-1-denoise.jpg")})`)).not.toContain("<figure");
+    const two = render(`![Before: a](${img("garda-1-styles.jpg")})\n![Before: b](${img("garda-1-denoise.jpg")})`);
+    expect(two).not.toContain("<figure");
+    expect(two.match(/<img/g)).toHaveLength(2);
+  });
+});
+
 describe("the package pages' metadata", () => {
   it("names the route each page is served at", async () => {
     for (const pkg of PACKAGE_DOCS) {

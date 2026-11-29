@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Element } from "hast";
 import type { ComponentProps, JSX } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -12,7 +13,9 @@ import {
   type PackageDocPage,
   type PackageDocs,
 } from "@/lib/packageDocs";
-import { onPyPI, packageDoc, readPackageDoc } from "@/lib/packageDocsRender";
+import { BEFORE, compareImage, onPyPI, packageDoc, readPackageDoc } from "@/lib/packageDocsRender";
+
+import { ImageCompare } from "./ImageCompare";
 
 const LINK =
   "text-accent-purple-ink underline decoration-dotted underline-offset-2 hover:text-accent-purple-ink transition-colors";
@@ -104,6 +107,15 @@ export const COMPONENTS = {
   img: ({ src, alt }: Props<"img">) =>
     // eslint-disable-next-line @next/next/no-img-element -- a vendored doc image, same origin, any size
     typeof src === "string" ? <img src={src} alt={alt ?? ""} loading="lazy" className="my-4 h-auto max-w-full rounded-lg border border-border" /> : null,
+  // A before/after group (packageDocsRender.ts's compareGroups): its images arrive as the hast node's children.
+  compare: ({ node }: { node?: Element }) => {
+    const images = (node?.children ?? [])
+      .filter((child): child is Element => child.type === "element")
+      .map((child) => compareImage({ url: String(child.properties.src), alt: String(child.properties.alt ?? "") }));
+    const before = images.find((image) => BEFORE.test(`${image.label}:`));
+    const after = images.filter((image) => image !== before);
+    return before && after.length > 0 ? <ImageCompare before={before} after={after} /> : null;
+  },
 };
 
 /** "argus-lens 0.11.1.dev4+g4804154 @ 4804154", with PyPI (when it is published there), the source and the changelog at that commit. */

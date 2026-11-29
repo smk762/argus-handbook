@@ -112,6 +112,76 @@ const remove = (node: Nodes, parent: Nodes) => {
   siblings.splice(siblings.indexOf(node), 1);
 };
 
+/** The images of a paragraph that holds nothing else (whitespace and line breaks aside), else null. */
+function imagesOnly(node: Nodes): Image[] | null {
+  if (node.type !== "paragraph") return null;
+  const images: Image[] = [];
+  for (const child of node.children) {
+    if (child.type === "image") images.push(child);
+    else if (child.type === "break" || (child.type === "text" && child.value.trim() === "")) continue;
+    else return null;
+  }
+  return images.length > 0 ? images : null;
+}
+
+/** A compare figure's image: the alt text up to its first colon is the label, the rest the caption. */
+export interface CompareImage {
+  src: string;
+  label: string;
+  caption: string;
+}
+
+export const BEFORE = /^before\s*:/i;
+
+export function compareImage(image: { url: string; alt?: string | null }): CompareImage {
+  const alt = image.alt ?? "";
+  const colon = alt.indexOf(":");
+  return colon < 0
+    ? { src: image.url, label: alt.trim(), caption: "" }
+    : { src: image.url, label: alt.slice(0, colon).trim(), caption: alt.slice(colon + 1).trim() };
+}
+
+/**
+ * A before/after group: a run of image-only paragraphs (raw HTML between them, such as GitHub's
+ * `<details>`, is passed over: the renderer skips it anyway) holding exactly one image whose alt
+ * starts `Before:` and at least one other. The run becomes one `compare` element, rendered as a
+ * slider between the before image and the chosen variant (the first one listed, until a thumbnail
+ * picks another). Any other image stays as it is, so GitHub and this site read the same file.
+ */
+function compareGroups(tree: Root) {
+  const children = tree.children as Nodes[];
+  for (let start = 0; start < children.length; start++) {
+    if (!imagesOnly(children[start])) continue;
+    const run: number[] = [];
+    let end = start;
+    for (; end < children.length; end++) {
+      if (imagesOnly(children[end])) run.push(end);
+      else if (children[end].type !== "html") break;
+    }
+    // A trailing HTML node (a closing `</details>`) stays where it is.
+    const last = run[run.length - 1];
+    const images = run.flatMap((i) => imagesOnly(children[i])!);
+    const before = images.filter((image) => BEFORE.test(image.alt ?? ""));
+    if (before.length === 1 && images.length > 1) {
+      const after = images.filter((image) => image !== before[0]);
+      const node = {
+        type: "compare",
+        data: {
+          hName: "compare",
+          hChildren: [before[0], ...after].map((image) => ({
+            type: "element",
+            tagName: "img",
+            properties: { src: image.url, alt: image.alt ?? "" },
+            children: [],
+          })),
+        },
+      };
+      children.splice(start, last - start + 1, node as unknown as Nodes);
+    }
+    start = before.length === 1 && images.length > 1 ? start : last;
+  }
+}
+
 /** The remark plugin for one page. Collects the headings it kept, for the anchor tests. */
 export function packageDoc(pkg: PackageDocs, page: PackageDocPage) {
   const headings: DocHeading[] = [];
@@ -164,6 +234,7 @@ export function packageDoc(pkg: PackageDocs, page: PackageDocPage) {
     walk(tree, (node, parent) => {
       if ((node.type === "link" || node.type === "linkReference") && node.children.length === 0 && parent) remove(node, parent);
     });
+    compareGroups(tree);
   };
   return { plugin, headings };
 }
