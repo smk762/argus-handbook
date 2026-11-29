@@ -1,5 +1,8 @@
 # argus-echo
 
+[![dragonhound.dev](https://img.shields.io/badge/dragonhound.dev-argus--echo-1d5f74)](https://dragonhound.dev/packages/echo/)
+[![Docs](https://img.shields.io/badge/docs-docs.dragonhound.dev-2a4a7a)](https://docs.dragonhound.dev/packages/echo/)
+
 The Argus suite's speech servers: three text-to-speech engines behind one HTTP contract, so a client switches
 engine by changing a URL, and a speech-to-text engine:
 
@@ -36,6 +39,17 @@ Each engine is a Compose profile; run the ones your GPU can hold:
 cp .env.example .env                                         # bind address, token, storage
 docker compose --profile miso up -d --build                  # 24 GB card
 docker compose --profile xtts --profile qwen up -d --build   # 8 GB card
+```
+
+With no profile compose answers `no service selected`. To stop typing them, name this host's engines once in `.env`
+(`COMPOSE_PROFILES=xtts,qwen`), after which `docker compose up -d` works, or use the Makefile:
+
+```sh
+make launch ENGINES="xtts qwen"   # start them; ENGINES wins over COMPOSE_PROFILES for that command
+make rebuild                      # build the images from this checkout, then start; uses COMPOSE_PROFILES
+make status                       # every argus-echo container
+make logs                         # follow the chosen engines' logs
+make stop                         # stop and remove them all
 ```
 
 To share the GPU through [argus-iris](https://github.com/smk762/argus-iris), set `ARGUS_GPU_BROKER_URL` (and
