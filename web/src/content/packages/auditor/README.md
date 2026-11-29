@@ -1,8 +1,17 @@
 # AI Code Auditor
 
+[![dragonhound.dev](https://img.shields.io/badge/dragonhound.dev-ai--code--auditor-1d5f74)](https://dragonhound.dev/packages/auditor/)
+[![Docs](https://img.shields.io/badge/docs-docs.dragonhound.dev-2a4a7a)](https://docs.dragonhound.dev/packages/auditor/)
+[![Live demo](https://img.shields.io/badge/live_demo-auditor.dragonhound.dev-8f6210)](https://auditor.dragonhound.dev/)
+
 Scans a set of git repositories for bugs, security problems and structural drift, and writes each one as a work pack for a
 coding agent. When an agent submits a code fix for a bug or security pack, validation resolves the pack only if the patch
 includes a test that fails before it and passes after it, or a written waiver.
+
+**Demo:** [auditor.dragonhound.dev](https://auditor.dragonhound.dev/) replays one real nightly run on a public repo: every
+finding, the work pack it became, the fix, and the evidence that resolved it, including the findings that were wrong.
+The [write-up](https://dragonhound.dev/updates/2026-11-28-auditor-one-night/) walks through the same night. The demo is
+rebuilt from [`demo/`](https://github.com/smk762/ai-code-auditor/tree/dev/demo) by `python demo/build.py`.
 
 ![Packs board: nine open packs, one unverified, one resolved](docs/img/packs.png)
 
@@ -51,6 +60,11 @@ flowchart LR
 5. **Close.** A bug or security pack needs a test that fails before the patch and passes after it. Other code changes need
    tests to have run. A pass without that is `unverified`. A written waiver can stand in for a test; it is recorded and
    counted.
+
+Agents in Claude Code also get a write-time check. After each edit to a Python file, a hook runs the proven
+deterministic rules (the suite's guard rules and each proven class guard's rule) on it and shows the agent any hits on
+the lines it changed. That costs no model tokens. It is advice only and never counts as evidence: the evidence still
+comes from step 4.
 
 Packs whose issue is no longer reported are closed as `obsolete`, which means "not seen any more", not "fixed". A scan
 that couldn't review a file never counts as the issue being gone.
@@ -252,6 +266,7 @@ Generated from `cli.py`; a test fails when they differ. `ai-audit <command> --he
 | `ai-audit revalidate` | Re-check merged fixes resolved on a waiver or left unverified; records stronger evidence, never demotes |
 | `ai-audit test-env` | Can validate_patch run each project's tests? Collects tests in the validator's own envs, per repo (no tests run); reports missing test deps |
 | `ai-audit structure` | Module cycles and private imports inside each repo's dev (report-only, no LLM) |
+| `ai-audit guard-check` | Write-time guard rules on one file (the Claude Code PostToolUse hook; advice, never evidence) |
 | `ai-audit eval` | Reliability evals (#63) |
 | `ai-audit eval trust` | Gates for the trust upgrade: what passes, fails, lacks data, or isn't built |
 | `ai-audit eval classes` | Score finding classifiers on the private gold set (#53) |
