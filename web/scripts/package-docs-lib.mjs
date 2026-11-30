@@ -25,9 +25,9 @@ export const PACKAGES = [
     short: "lens",
     package: "argus-lens",
     repo: "smk762/argus-lens",
-    docs: ["README.md", "docs/cli.md", "docs/caption-result.md"],
-    // The generated CLI reference is titled with the bare command name.
-    titles: { "docs/cli.md": "CLI reference" },
+    docs: ["README.md", "docs/cli.md", "docs/caption-result.md", "docs/supabase-writeup.md"],
+    // The generated CLI reference is titled with the bare command name; the write-up's own title is a sentence.
+    titles: { "docs/cli.md": "CLI reference", "docs/supabase-writeup.md": "Supabase exporter and agent eval" },
   },
   {
     short: "curator",

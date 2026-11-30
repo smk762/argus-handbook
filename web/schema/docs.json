@@ -5,8 +5,8 @@
       "package": "argus-lens",
       "repo": "smk762/argus-lens",
       "branch": "dev",
-      "commit": "930093f3c0e2582f74b1006602c63affcfbc9bc9",
-      "version": "0.15.1.dev29+g930093f",
+      "commit": "7bd3cfcb48587c725f5fef5661f22cbf4c798d3d",
+      "version": "0.15.1.dev51+g7bd3cfc",
       "pages": [
         {
           "file": "README.md",
@@ -22,12 +22,18 @@
           "file": "docs/caption-result.md",
           "slug": "caption-result",
           "title": "Caption result reference"
+        },
+        {
+          "file": "docs/supabase-writeup.md",
+          "slug": "supabase-writeup",
+          "title": "Supabase exporter and agent eval"
         }
       ],
       "held": [],
       "files": {
         "src/content/packages/lens/docs/caption-result.md": "5a413cd0dcf7c7d712b7fb37db0be2a0b9203458110d670374c6fc57907f95f0",
         "src/content/packages/lens/docs/cli.md": "c2759d7a447882247fb6e9075acbe17bf5065e3dd90b16ab725cf5c59bf10c24",
+        "src/content/packages/lens/docs/supabase-writeup.md": "1b4ae85eaa76152c752c2069e48e8b366406ac1020a0e0901da35bd5040d73e6",
         "src/content/packages/lens/README.md": "ad266d1f95414e1dfd5b22572518077421c7ee90f127ca0c2858016b0b6282d6"
       }
     },
