@@ -5,13 +5,23 @@
       "package": "argus-lens",
       "repo": "smk762/argus-lens",
       "branch": "dev",
-      "commit": "7bd3cfcb48587c725f5fef5661f22cbf4c798d3d",
-      "version": "0.15.1.dev51+g7bd3cfc",
+      "commit": "3033ef79ba5ccff32b0734072c8c3789c64ca7e7",
+      "version": "0.15.1.dev53+g3033ef7",
       "pages": [
         {
           "file": "README.md",
           "slug": "",
           "title": "argus-lens"
+        },
+        {
+          "file": "docs/install.md",
+          "slug": "install",
+          "title": "Installation"
+        },
+        {
+          "file": "docs/usage.md",
+          "slug": "usage",
+          "title": "Usage"
         },
         {
           "file": "docs/cli.md",
@@ -24,6 +34,56 @@
           "title": "Caption result reference"
         },
         {
+          "file": "docs/backends.md",
+          "slug": "backends",
+          "title": "Backends and prompts"
+        },
+        {
+          "file": "docs/reconciliation.md",
+          "slug": "reconciliation",
+          "title": "Reconciliation"
+        },
+        {
+          "file": "docs/refinement.md",
+          "slug": "refinement",
+          "title": "Refinement (LLM rewrite, validated)"
+        },
+        {
+          "file": "docs/evaluation.md",
+          "slug": "evaluation",
+          "title": "Evaluation"
+        },
+        {
+          "file": "docs/server.md",
+          "slug": "server",
+          "title": "HTTP server"
+        },
+        {
+          "file": "docs/docker.md",
+          "slug": "docker",
+          "title": "Docker"
+        },
+        {
+          "file": "docs/immich.md",
+          "slug": "immich",
+          "title": "Immich"
+        },
+        {
+          "file": "docs/gpu-sharing.md",
+          "slug": "gpu-sharing",
+          "title": "GPU sharing (lifecycle and coordinator)"
+        },
+        {
+          "file": "docs/replay.md",
+          "slug": "replay",
+          "title": "Replay backend (recorded captions, no GPU)"
+        },
+        {
+          "file": "docs/dataset-export.md",
+          "slug": "dataset-export",
+          "title": "Dataset export to Postgres"
+        },
+        {
           "file": "docs/supabase-writeup.md",
           "slug": "supabase-writeup",
           "title": "Supabase exporter and agent eval"
@@ -31,10 +91,22 @@
       ],
       "held": [],
       "files": {
+        "src/content/packages/lens/docs/backends.md": "dbeedacd4a0705763a56d45ee13d8705bc8593785bd42526e410723eff985a10",
         "src/content/packages/lens/docs/caption-result.md": "5a413cd0dcf7c7d712b7fb37db0be2a0b9203458110d670374c6fc57907f95f0",
         "src/content/packages/lens/docs/cli.md": "c2759d7a447882247fb6e9075acbe17bf5065e3dd90b16ab725cf5c59bf10c24",
+        "src/content/packages/lens/docs/dataset-export.md": "48d858b26496092169a39bac6fa173a1e144891629a407436640e24c5d5c96ee",
+        "src/content/packages/lens/docs/docker.md": "d83a0dabeb68adf1e2c173db24e73f1fe9e7f2e9a70378fa4af21ad681f1fea8",
+        "src/content/packages/lens/docs/evaluation.md": "27b44556d1d51ad9d575f099f60b584f65c754c0235fa49c95eac51d221baed5",
+        "src/content/packages/lens/docs/gpu-sharing.md": "63d51fcb8e5ab95d2e3740f79ac0dbe0f05df26ed4c1fdf89c36a618f9e35f6d",
+        "src/content/packages/lens/docs/immich.md": "cd6bba0cf2f56c809309fa9ccff1eff7d1703fa7ec6cafcdc3c43e83bd73153b",
+        "src/content/packages/lens/docs/install.md": "bcab5131dd59d0b60f82a4e08e1fe5f6609ed86915ca74401d3353b53d94ec3c",
+        "src/content/packages/lens/docs/reconciliation.md": "43611317a216129570763eaecdf7be0853e6790258c7be1122ecf0c43d1b17e6",
+        "src/content/packages/lens/docs/refinement.md": "9a6ac0ce264ae86deedffc712e915bd8b4ad823f2032bdbbd5078308dabbeef1",
+        "src/content/packages/lens/docs/replay.md": "232b956a09cbb4bab7d6c811b16e5eca25717441423f9ebb940a8ac7ca897ffb",
+        "src/content/packages/lens/docs/server.md": "4d434107d1f319493abfe8ee17b95f968cd6e28bf727bdc3e4694d68e9bdb4f8",
         "src/content/packages/lens/docs/supabase-writeup.md": "1b4ae85eaa76152c752c2069e48e8b366406ac1020a0e0901da35bd5040d73e6",
-        "src/content/packages/lens/README.md": "ad266d1f95414e1dfd5b22572518077421c7ee90f127ca0c2858016b0b6282d6"
+        "src/content/packages/lens/docs/usage.md": "8bef05fa2947c3008106e62c2cd70942b1544347a17d805226f6d541d3334205",
+        "src/content/packages/lens/README.md": "f4ad38d6b3950c6ebdf6a706694cfdf264e4eeb9bb373405e1dafff9640c3062"
       }
     },
     "curator": {
