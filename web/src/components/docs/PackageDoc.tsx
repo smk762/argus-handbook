@@ -6,14 +6,18 @@ import remarkGfm from "remark-gfm";
 
 import { ExternalLink } from "@/components/ExternalLink";
 import {
+  adrIndex,
+  adrLabel,
+  adrRecords,
   packageHref,
   packageLinks,
   shortSha,
   subPages,
+  type AdrMeta,
   type PackageDocPage,
   type PackageDocs,
 } from "@/lib/packageDocs";
-import { BEFORE, compareImage, onPyPI, packageDoc, readPackageDoc } from "@/lib/packageDocsRender";
+import { adrStatusClass, BEFORE, compareImage, onPyPI, packageDoc, readPackageDoc } from "@/lib/packageDocsRender";
 
 import { ImageCompare } from "./ImageCompare";
 
@@ -165,9 +169,70 @@ function PackageHeader({ pkg, page, title }: { pkg: PackageDocs; page: PackageDo
   );
 }
 
-/** The package's other pages, listed on its README page so the sidebar keeps one entry per package. */
+const Dot = () => (
+  <span className="mx-1.5 text-muted" aria-hidden>
+    ·
+  </span>
+);
+
+/** An ADR by number: a link to its page when this package has it, else the bare label. */
+function AdrRef({ pkg, number }: { pkg: PackageDocs; number: number }) {
+  const page = adrRecords(pkg).find((candidate) => candidate.adr.number === number);
+  return page ? (
+    <Link href={packageHref(pkg.short, page.slug)} className={LINK}>
+      {adrLabel(number)}
+    </Link>
+  ) : (
+    <>{adrLabel(number)}</>
+  );
+}
+
+function AdrRefs({ pkg, label, numbers }: { pkg: PackageDocs; label: string; numbers: number[] }) {
+  if (numbers.length === 0) return null;
+  return (
+    <>
+      <Dot />
+      {label}{" "}
+      {numbers.map((number, i) => (
+        <span key={number}>
+          {i > 0 ? ", " : null}
+          <AdrRef pkg={pkg} number={number} />
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** "ADR-0003 · accepted · decided 2026-11-16 · Superseded by ADR-0010 · All decisions", from the ADR's front matter. */
+function AdrStatus({ pkg, adr }: { pkg: PackageDocs; adr: AdrMeta }) {
+  const index = adrIndex(pkg);
+  return (
+    <p className="mb-6 text-sm text-foreground/80">
+      <span className="font-mono text-[0.8125rem] text-foreground">{adrLabel(adr.number)}</span>
+      <Dot />
+      <span className={adrStatusClass(adr.status)}>{adr.status || "status not recorded"}</span>
+      <Dot />
+      {adr.date ? `decided ${adr.date}` : "date not recorded"}
+      <AdrRefs pkg={pkg} label="Supersedes" numbers={adr.supersedes} />
+      <AdrRefs pkg={pkg} label="Superseded by" numbers={adr.supersededBy} />
+      {index ? (
+        <>
+          <Dot />
+          <Link href={packageHref(pkg.short, index.slug)} className={LINK}>
+            All decisions
+          </Link>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/**
+ * The package's other pages, listed on its README page so the sidebar keeps one entry per package.
+ * The ADR index stands for the ADRs: it lists them, each with its status.
+ */
 function PackagePages({ pkg }: { pkg: PackageDocs }) {
-  const pages = subPages(pkg);
+  const pages = subPages(pkg).filter((page) => !page.adr);
   if (pages.length === 0 && pkg.held.length === 0) return null;
   const links = packageLinks(pkg);
   return (
@@ -229,11 +294,12 @@ export function PackageReadme({ pkg }: { pkg: PackageDocs }) {
   );
 }
 
-/** One of a package's `docs/*.md` pages under the version header. */
+/** One of a package's `docs/*.md` pages (an ADR with its status line) under the version header. */
 export function PackageSubPage({ pkg, page }: { pkg: PackageDocs; page: PackageDocPage }) {
   return (
     <>
       <PackageHeader pkg={pkg} page={page} title={page.title} />
+      {page.adr ? <AdrStatus pkg={pkg} adr={page.adr} /> : null}
       <PackageArticle pkg={pkg} page={page} />
     </>
   );

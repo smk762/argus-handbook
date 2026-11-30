@@ -216,15 +216,101 @@ export const PACKAGES = [
 
 export const BRANCH = "dev";
 
-/** The route under /packages/<short>: "" for the README, else the file's name, lower case, without `.md`. */
-export const slugOf = (file) => (file === "README.md" ? "" : posix.basename(file, ".md").toLowerCase());
+/**
+ * A package's architecture decision records (ADR-0001 in argus-cortex): `docs/adr/README.md`, the index,
+ * and one `docs/adr/NNNN-kebab-title.md` per decision. They are not on the allowlist: `docs:pull` imports
+ * whatever the package's `dev` branch has there, through the same opsec gate. `0000-template.md` is the
+ * template, not a decision, and stays out.
+ */
+export const ADR_DIR = "docs/adr";
+export const ADR_INDEX = `${ADR_DIR}/README.md`;
+const ADR_FILE = /^docs\/adr\/(\d{4})-[a-z0-9-]+\.md$/;
 
-/** The page's title: the package name for the README, an override in `titles`, else its first `#` heading outside a code fence. */
+/** The ADR's number from its file name (`docs/adr/0003-x.md` -> 3), or null for any other file (the index and the template included). */
+export function adrNumber(file) {
+  const found = ADR_FILE.exec(file);
+  return found && Number(found[1]) > 0 ? Number(found[1]) : null;
+}
+
+/** Whether a file is an imported ADR page: the index or a numbered record. */
+export const isAdrFile = (file) => file === ADR_INDEX || adrNumber(file) !== null;
+
+/**
+ * The ADR files to import from a listing of `docs/adr/`, in page order: the index, then the records by
+ * number. None without the index (ADR-0001 requires one, and it is the section's landing page).
+ */
+export function adrFiles(paths) {
+  if (!paths.includes(ADR_INDEX)) return [];
+  const records = paths.filter((path) => adrNumber(path) !== null).sort((a, b) => adrNumber(a) - adrNumber(b) || a.localeCompare(b));
+  return [ADR_INDEX, ...records];
+}
+
+/** A YAML scalar or flow list as front matter writes one (`accepted`, `2026-11-28`, `[3, 4]`), with any ` # comment` dropped. */
+function yamlValue(raw) {
+  const value = raw.replace(/\s+#.*$/, "").trim();
+  const list = /^\[(.*)\]$/.exec(value);
+  if (list) return list[1].split(",").map((item) => yamlValue(item)).filter((item) => item !== "");
+  return value.replace(/^(["'])(.*)\1$/, "$2");
+}
+
+/**
+ * A leading `---` front matter block, read as flat `key: value` lines (all an ADR has), and the markdown
+ * after it. Without one, `data` is empty and `body` is the markdown as given. The renderer shows only the
+ * body: front matter parsed as markdown would be a rule and a setext heading.
+ *
+ * @returns {{ data: Record<string, string | string[]>, body: string }}
+ */
+export function frontMatter(markdown) {
+  const found = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(markdown);
+  if (!found) return { data: {}, body: markdown };
+  const data = {};
+  for (const line of found[1].split(/\r?\n/)) {
+    const pair = /^([A-Za-z][\w-]*):(.*)$/.exec(line);
+    if (pair) data[pair[1]] = yamlValue(pair[2]);
+  }
+  return { data, body: markdown.slice(found[0].length) };
+}
+
+const numbers = (value) => (Array.isArray(value) ? value : value ? [value] : []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+
+/**
+ * What the record keeps of a numbered ADR's front matter: its status (`proposed`, `accepted`,
+ * `superseded` or `deprecated`), the date it was decided, and the ADR numbers it supersedes and is
+ * superseded by. Null for any other page.
+ *
+ * @returns {{ number: number, status: string, date: string, supersedes: number[], supersededBy: number[] } | null}
+ */
+export function adrOf(file, markdown) {
+  const number = adrNumber(file);
+  if (number === null) return null;
+  const { data } = frontMatter(markdown);
+  const text = (value) => (typeof value === "string" ? value : "");
+  return {
+    number,
+    status: text(data.status).toLowerCase(),
+    date: text(data.date),
+    supersedes: numbers(data.supersedes),
+    supersededBy: numbers(data["superseded-by"]),
+  };
+}
+
+/**
+ * The route under /packages/<short>: "" for the README, `adr` for the ADR index and `adr/<name>` for an
+ * ADR, else the file's name, lower case, without `.md`.
+ */
+export function slugOf(file) {
+  if (file === "README.md") return "";
+  if (file === ADR_INDEX) return "adr";
+  const name = posix.basename(file, ".md").toLowerCase();
+  return adrNumber(file) !== null ? `adr/${name}` : name;
+}
+
+/** The page's title: the package name for the README, an override in `titles`, else its first `#` heading outside a code fence (after any front matter). */
 export function titleOf(pkg, file, markdown) {
   if (file === "README.md") return pkg.package;
   if (pkg.titles?.[file]) return pkg.titles[file];
   let fenced = false;
-  for (const line of markdown.split("\n")) {
+  for (const line of frontMatter(markdown).body.split("\n")) {
     if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
     else if (!fenced && /^# /.test(line)) return line.slice(2).replace(/`/g, "").trim();
   }

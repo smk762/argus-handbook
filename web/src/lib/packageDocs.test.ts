@@ -8,13 +8,24 @@ import { describe, expect, it } from "vitest";
 
 import { DOCS_PAGES, docsPager } from "@/components/docs/docsNav";
 import { generateMetadata as packageMetadata } from "@/app/packages/[pkg]/page";
-import { generateMetadata as subPageMetadata } from "@/app/packages/[pkg]/[slug]/page";
+import { generateMetadata as subPageMetadata } from "@/app/packages/[pkg]/[...slug]/page";
 import { COMPONENTS, PackageReadme, PackageSubPage } from "@/components/docs/PackageDoc";
 
-import { PACKAGES, releaseOf, slugOf, titleOf, versionFrom, versionOf } from "../../scripts/package-docs-lib.mjs";
+import {
+  adrFiles,
+  adrOf,
+  frontMatter,
+  isAdrFile,
+  PACKAGES,
+  releaseOf,
+  slugOf,
+  titleOf,
+  versionFrom,
+  versionOf,
+} from "../../scripts/package-docs-lib.mjs";
 import { check, RECORD_PATH } from "../../scripts/package-docs.mjs";
 import { opsecFindings } from "./docsOpsec";
-import { PACKAGE_DOCS, packageDocs, packageHref, subPages, type PackageDocPage, type PackageDocs } from "./packageDocs";
+import { adrIndex, adrRecords, PACKAGE_DOCS, packageDocs, packageHref, subPages, type PackageDocPage, type PackageDocs } from "./packageDocs";
 import { onPyPI, packageDoc, packageDocHeadings, readPackageDoc, resolveImage, resolveLink, slugger } from "./packageDocsRender";
 
 const record = JSON.parse(readFileSync(RECORD_PATH, "utf8"));
@@ -46,11 +57,15 @@ describe("the package docs registry", () => {
       expect(entry.package).toBe(pkg.package);
       expect(entry.repo).toBe(pkg.repo);
       expect(entry.branch).toBe("dev");
-      expect(entry.pages.map((page) => page.file)).toEqual(pkg.docs);
+      // The allowlist, then any ADRs the package's dev branch had (the index first, then by number).
+      const files = entry.pages.map((page) => page.file);
+      expect(files.filter((file) => !isAdrFile(file))).toEqual(pkg.docs);
+      expect(files.filter((file) => isAdrFile(file))).toEqual(adrFiles(files.filter((file) => isAdrFile(file))));
       expect(entry.held).toEqual(pkg.held ?? []);
       for (const page of entry.pages) {
         expect(page.slug).toBe(slugOf(page.file));
         expect(page.title).toBe(titleOf(pkg, page.file, readPackageDoc(entry, page)));
+        expect(page.adr !== undefined, page.file).toBe(isAdrFile(page.file) && page.slug !== "adr");
       }
     }
   });
@@ -80,6 +95,93 @@ describe("the package docs registry", () => {
       expect(pkg.commit).toMatch(/^[0-9a-f]{40}$/);
       expect(pkg.version).toMatch(/^\d+\.\d+/);
     }
+  });
+});
+
+describe("the ADRs", () => {
+  const cortex = packageDocs("cortex")!;
+  const index = adrIndex(cortex)!;
+  const indexMarkup = () => rendered.get(packageHref("cortex", "adr"))!;
+
+  it("are imported from cortex: the index, then 0001 to 0009 at least, never the template", () => {
+    expect(index.file).toBe("docs/adr/README.md");
+    const numbers = adrRecords(cortex).map((page) => page.adr.number);
+    expect(numbers.slice(0, 9)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(cortex.pages.map((page) => page.file)).not.toContain("docs/adr/0000-template.md");
+    for (const page of adrRecords(cortex)) expect(page.slug).toMatch(/^adr\/\d{4}-[a-z0-9-]+$/);
+  });
+
+  it("render the index's table from each ADR's front matter, linking every ADR once", () => {
+    const markup = indexMarkup();
+    expect(markup.match(/<table/g)?.length).toBe(1);
+    const table = markup.slice(markup.indexOf("<table"), markup.indexOf("</table>"));
+    for (const page of adrRecords(cortex)) {
+      expect(table.split(`href="${packageHref("cortex", page.slug)}"`).length - 1, page.file).toBe(1);
+      expect(markup).toContain(page.adr.date);
+    }
+    const statuses = [...markup.matchAll(/<span class="[^"]*rounded[^"]*">([a-z ]+)<\/span>/g)].map((m) => m[1]);
+    expect(statuses).toEqual(adrRecords(cortex).map((page) => page.adr.status));
+  });
+
+  it("show the index's status even when its own table says otherwise", async () => {
+    const [{ unified }, { default: remarkParse }, { default: remarkGfm }] = await Promise.all([
+      import("unified"),
+      import("remark-parse"),
+      import("remark-gfm"),
+    ]);
+    const first = adrRecords(cortex)[0];
+    const stale = `# ADRs\n\n| ADR | Status |\n|---|---|\n| [0001](${first.file.slice("docs/adr/".length)}) | rejected |\n`;
+    const doc = packageDoc(cortex, index);
+    const processor = unified().use(remarkParse).use(remarkGfm).use(doc.plugin);
+    const tree = JSON.stringify(await processor.run(processor.parse(stale)));
+    expect(tree).not.toContain("rejected");
+    expect(tree).toContain(`"value":"${first.adr.status}"`);
+  });
+
+  it("show each ADR's status, date and the way back to the index, and not its front matter", () => {
+    for (const page of adrRecords(cortex)) {
+      const markup = rendered.get(packageHref("cortex", page.slug))!;
+      expect(markup).toContain(`>${page.adr.status}</span>`);
+      expect(markup).toContain(`decided ${page.adr.date}`);
+      expect(markup).toContain(`href="${packageHref("cortex", "adr")}"`);
+      expect(markup, page.file).not.toMatch(/superseded-by:|deciders:/);
+    }
+  });
+
+  it("are listed on the package page through the index", () => {
+    expect(rendered.get(packageHref("cortex"))).toContain(`href="${packageHref("cortex", "adr")}"`);
+  });
+});
+
+describe("front matter", () => {
+  const adr = "---\nstatus: superseded  # proposed | accepted\ndate: 2026-11-28\nsupersedes: []\nsuperseded-by: [12, 14]\ntags: [a, 'b']\n---\n\n# 0003. A title\n\nBody.\n";
+
+  it("is read as flat keys and lists, comments dropped, and cut from the body", () => {
+    const { data, body } = frontMatter(adr);
+    expect(data).toEqual({ status: "superseded", date: "2026-11-28", supersedes: [], "superseded-by": ["12", "14"], tags: ["a", "b"] });
+    expect(body).toBe("\n# 0003. A title\n\nBody.\n");
+  });
+
+  it("is only a block that opens the file", () => {
+    const markdown = "# T\n\n---\nkey: value\n---\n";
+    expect(frontMatter(markdown)).toEqual({ data: {}, body: markdown });
+  });
+
+  it("gives an ADR its number, status, date and links, and its title past the front matter", () => {
+    expect(adrOf("docs/adr/0003-a-title.md", adr)).toEqual({ number: 3, status: "superseded", date: "2026-11-28", supersedes: [], supersededBy: [12, 14] });
+    expect(adrOf("docs/adr/README.md", adr)).toBeNull();
+    expect(titleOf(PACKAGES[0], "docs/adr/0003-a-title.md", adr)).toBe("0003. A title");
+  });
+
+  it("picks the index and the numbered records, in order, and never the template", () => {
+    expect(adrFiles(["docs/adr/0010-b.md", "docs/adr/0000-template.md", "docs/adr/README.md", "docs/adr/0002-a.md", "docs/adr/notes.md"])).toEqual([
+      "docs/adr/README.md",
+      "docs/adr/0002-a.md",
+      "docs/adr/0010-b.md",
+    ]);
+    expect(adrFiles(["docs/adr/0001-a.md"])).toEqual([]);
+    expect(slugOf("docs/adr/README.md")).toBe("adr");
+    expect(slugOf("docs/adr/0002-a.md")).toBe("adr/0002-a");
   });
 });
 
@@ -137,7 +239,8 @@ describe("the imported pages", () => {
   it("list a package's other pages on its page, and its held files", () => {
     for (const pkg of PACKAGE_DOCS) {
       const markup = rendered.get(packageHref(pkg.short))!;
-      for (const page of subPages(pkg)) expect(markup).toContain(`href="${packageHref(pkg.short, page.slug)}"`);
+      // The ADR index stands for the ADRs it lists.
+      for (const page of subPages(pkg).filter((candidate) => !candidate.adr)) expect(markup).toContain(`href="${packageHref(pkg.short, page.slug)}"`);
       for (const file of pkg.held) expect(markup).toContain(`href="https://github.com/${pkg.repo}/blob/${pkg.commit}/${file}"`);
     }
   });
@@ -328,7 +431,7 @@ describe("the package pages' metadata", () => {
       const meta = await packageMetadata({ params: Promise.resolve({ pkg: pkg.short }) });
       expect(meta.alternates?.canonical).toBe(`${packageHref(pkg.short)}/`);
       for (const page of subPages(pkg)) {
-        const sub = await subPageMetadata({ params: Promise.resolve({ pkg: pkg.short, slug: page.slug }) });
+        const sub = await subPageMetadata({ params: Promise.resolve({ pkg: pkg.short, slug: page.slug.split("/") }) });
         expect(sub.alternates?.canonical).toBe(`${packageHref(pkg.short, page.slug)}/`);
         expect(rendered.has(packageHref(pkg.short, page.slug))).toBe(true);
       }

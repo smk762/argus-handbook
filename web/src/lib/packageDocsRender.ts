@@ -13,15 +13,27 @@
  * - an image from the package's own repo loads from the vendored copy under /package-docs/<short>/;
  *   any other remote image (badges) is dropped, so `img-src` needs nothing new. A reference-style
  *   image (`![CI][badge]` with `[badge]: <url>`) goes the same way: its definition is resolved as an image.
+ * - on an ADR index (`docs/adr/README.md`), a table listing the package's ADRs is replaced by one built from the
+ *   record, so each status and date is the ADR's own front matter, not a copy that can fall behind.
+ * A leading front matter block (an ADR's) is not rendered: the header shows what matters of it.
  * Raw HTML is skipped by the renderer.
  */
 import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
-import type { Definition, Heading, Image, Link, Nodes, Root } from "mdast";
+import type { Definition, Heading, Image, Link, Nodes, PhrasingContent, Root, Table, TableCell } from "mdast";
 
-import { PACKAGES, repoImagePath, safeDecodeURI } from "../../scripts/package-docs-lib.mjs";
-import { importedPage, packageHref, packageLinks, type PackageDocPage, type PackageDocs } from "./packageDocs";
+import { frontMatter, PACKAGES, repoImagePath, safeDecodeURI } from "../../scripts/package-docs-lib.mjs";
+import {
+  adrNumberText,
+  adrRecords,
+  adrTitle,
+  importedPage,
+  packageHref,
+  packageLinks,
+  type PackageDocPage,
+  type PackageDocs,
+} from "./packageDocs";
 
 /** Where the imported files sit, relative to web/ (the build's working directory). */
 export const PACKAGE_CONTENT = join("src", "content", "packages");
@@ -30,8 +42,50 @@ export const PACKAGE_CONTENT = join("src", "content", "packages");
 export const onPyPI = (pkg: Pick<PackageDocs, "short">): boolean =>
   PACKAGES.find((entry) => entry.short === pkg.short)?.pypi !== false;
 
+/** The doc as it renders: the imported file without its front matter. */
 export function readPackageDoc(pkg: PackageDocs, page: PackageDocPage): string {
-  return readFileSync(join(process.cwd(), PACKAGE_CONTENT, pkg.short, page.file), "utf8");
+  return frontMatter(readFileSync(join(process.cwd(), PACKAGE_CONTENT, pkg.short, page.file), "utf8")).body;
+}
+
+/** The classes for an ADR status badge: accepted in green, proposed in amber, superseded and deprecated muted. */
+export function adrStatusClass(status: string): string {
+  const tint =
+    status === "accepted"
+      ? "bg-accent-green/15 text-accent-green-ink"
+      : status === "proposed"
+        ? "bg-accent-amber/15 text-accent-amber-ink"
+        : "bg-surface text-muted";
+  return `inline-block rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ${tint}`;
+}
+
+/** The package's ADRs as a GFM table (ADR, title, status, date), every value from the record. */
+export function adrTable(pkg: PackageDocs): Table {
+  const cell = (...children: PhrasingContent[]): TableCell => ({ type: "tableCell", children });
+  const text = (value: string): PhrasingContent => ({ type: "text", value });
+  return {
+    type: "table",
+    align: [null, null, null, null],
+    children: [
+      { type: "tableRow", children: ["ADR", "Title", "Status", "Date"].map((label) => cell(text(label))) },
+      ...adrRecords(pkg).map(({ adr, slug, title }) => ({
+        type: "tableRow" as const,
+        children: [
+          cell({ type: "link", url: packageHref(pkg.short, slug), children: [text(adrNumberText(adr.number))] }),
+          cell(text(adrTitle(title))),
+          cell({
+            type: "text",
+            value: adr.status || "not recorded",
+            data: { hName: "span", hProperties: { className: adrStatusClass(adr.status) } },
+          } as PhrasingContent),
+          cell({
+            type: "text",
+            value: adr.date || "not recorded",
+            data: { hName: "span", hProperties: { className: "whitespace-nowrap" } },
+          } as PhrasingContent),
+        ],
+      })),
+    ],
+  };
 }
 
 const textOf = (node: Nodes): string =>
@@ -235,6 +289,24 @@ export function packageDoc(pkg: PackageDocs, page: PackageDocPage) {
       if ((node.type === "link" || node.type === "linkReference") && node.children.length === 0 && parent) remove(node, parent);
     });
     compareGroups(tree);
+
+    // The ADR index: its table of ADRs (any table linking one, links resolved above) becomes the record's.
+    if (page.slug === "adr") {
+      const adrPrefix = `${packageHref(pkg.short, "adr")}/`;
+      const listsAdrs = (table: Nodes) => {
+        let found = false;
+        walk(table, (node) => {
+          if (node.type === "link" && node.url.startsWith(adrPrefix)) found = true;
+        });
+        return found;
+      };
+      const tables = tree.children.filter((node) => node.type === "table" && listsAdrs(node));
+      if (tables.length === 0) tree.children.push(adrTable(pkg));
+      else {
+        tree.children.splice(tree.children.indexOf(tables[0]), 1, adrTable(pkg));
+        for (const extra of tables.slice(1)) remove(extra, tree);
+      }
+    }
   };
   return { plugin, headings };
 }
