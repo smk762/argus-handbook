@@ -5,8 +5,8 @@
       "package": "argus-lens",
       "repo": "smk762/argus-lens",
       "branch": "dev",
-      "commit": "05a7a0feaab7b779990ae921971a128665a87255",
-      "version": "0.15.1.dev27+g05a7a0f",
+      "commit": "930093f3c0e2582f74b1006602c63affcfbc9bc9",
+      "version": "0.15.1.dev29+g930093f",
       "pages": [
         {
           "file": "README.md",
@@ -28,15 +28,15 @@
       "files": {
         "src/content/packages/lens/docs/caption-result.md": "5a413cd0dcf7c7d712b7fb37db0be2a0b9203458110d670374c6fc57907f95f0",
         "src/content/packages/lens/docs/cli.md": "c2759d7a447882247fb6e9075acbe17bf5065e3dd90b16ab725cf5c59bf10c24",
-        "src/content/packages/lens/README.md": "fac42d70ef4ed1c8422daa061cfdd7535c8c0ed2077434cc58b8087f2e76e385"
+        "src/content/packages/lens/README.md": "ad266d1f95414e1dfd5b22572518077421c7ee90f127ca0c2858016b0b6282d6"
       }
     },
     "curator": {
       "package": "argus-curator",
       "repo": "smk762/argus-curator",
       "branch": "dev",
-      "commit": "5b8f3b99cbcad9937f0dd07bcc2a5c9e4dfbed9c",
-      "version": "0.24.1.dev12+g5b8f3b9",
+      "commit": "192d995cd2b7a363d4f088e660e04ac6ca38ed88",
+      "version": "0.24.1.dev14+g192d995",
       "pages": [
         {
           "file": "README.md",
@@ -148,15 +148,15 @@
         "src/content/packages/curator/docs/sidecars.md": "8409eca19e63333f822b378150e3d7f66c9b1c43e1c23c9d7b23aac3fd496d12",
         "src/content/packages/curator/docs/synthetic-face-sets.md": "e10339672e9e2aba03e0fe977196826371edb2e422d029059aec3eb3bc8d902f",
         "src/content/packages/curator/docs/xmp.md": "943cb59854be467a3497644933ae43a3a68c50b432f226b9439d676725a8330d",
-        "src/content/packages/curator/README.md": "74a541c72f930e10f2fd5a7745e22db99bad4a209f2d41ea5d7cef8e3f55b9a0"
+        "src/content/packages/curator/README.md": "b9850417b897e135dcf7a708640019331ff97c4f52a2cf595fca025c93b4424f"
       }
     },
     "quarry": {
       "package": "argus-quarry",
       "repo": "smk762/argus-quarry",
       "branch": "dev",
-      "commit": "8e2431a4fa19a77da92d0f8e98e1acd29a1c9d03",
-      "version": "0.5.1.dev37+g8e2431a",
+      "commit": "2d11cc06f076faad8771ab3bfade1c20e80a6877",
+      "version": "0.5.1.dev39+g2d11cc0",
       "pages": [
         {
           "file": "README.md",
@@ -172,15 +172,15 @@
       "held": [],
       "files": {
         "src/content/packages/quarry/DESIGN.md": "70e0b22a12c7ed76a6ec52fc698359629512120d8992ad7554f169f68354fcb2",
-        "src/content/packages/quarry/README.md": "b0df96f057c2d5e5385ebf028f759c2bc0f336f72ae618ef1cd638e60cc6194f"
+        "src/content/packages/quarry/README.md": "a0cfa6cff7131746ac46f1ad2c01cda18604858a188f27f0722836decae61bea"
       }
     },
     "forge": {
       "package": "argus-forge",
       "repo": "smk762/argus-forge",
       "branch": "dev",
-      "commit": "8179fac42cea3211885205a3350e607f82249153",
-      "version": "0.3.1.dev28+g8179fac",
+      "commit": "9c59cda162846e97d461c3a295b8c1c41d515e54",
+      "version": "0.3.1.dev30+g9c59cda",
       "pages": [
         {
           "file": "README.md",
@@ -190,15 +190,15 @@
       ],
       "held": [],
       "files": {
-        "src/content/packages/forge/README.md": "d9d996069cbff16fc03721aed7825afe13b6a9397588cac4226e6a46311cf525"
+        "src/content/packages/forge/README.md": "0efa8b226d47477bad966a807ed3838b5d1820c9861a162d1dab86b6eec028fb"
       }
     },
     "proof": {
       "package": "argus-proof",
       "repo": "smk762/argus-proof",
       "branch": "dev",
-      "commit": "1dc06ce65ac21e2c533b15958d2627dca35ee022",
-      "version": "0.8.1.dev26+g1dc06ce",
+      "commit": "152e184d8136d437c3da22638afd74624955b29d",
+      "version": "0.8.1.dev28+g152e184",
       "pages": [
         {
           "file": "README.md",
@@ -208,15 +208,15 @@
       ],
       "held": [],
       "files": {
-        "src/content/packages/proof/README.md": "d8e935eb689f4f606f49df1a87214c17ff8ab60901743855c83bc0989b1d5118"
+        "src/content/packages/proof/README.md": "ce93fd075a13f3804f6df0304291b1a3a5de50731ce1439e94c073f0ea710e1f"
       }
     },
     "puppet": {
       "package": "argus-puppet",
       "repo": "smk762/argus-puppet",
       "branch": "dev",
-      "commit": "f10f47914f7030d15f01af57f5925c44792b7274",
-      "version": "0.4.1.dev12+gf10f479",
+      "commit": "9843b0feb52d14e377726bdd63bfd29c804ef91d",
+      "version": "0.4.1.dev14+g9843b0f",
       "pages": [
         {
           "file": "README.md",
@@ -274,15 +274,15 @@
         "src/content/packages/puppet/docs/models.md": "889ca89e057431ca91df98359bb4cc1bb7ebc8e64d111db352257f4977962f49",
         "src/content/packages/puppet/docs/pose-vector.md": "eef23dd6f5026a906a901af2ad2b454888665b5f3d6ba6e3eebfa7f0dd203513",
         "src/content/packages/puppet/docs/server.md": "760f5655b2c3a260703ee3a51fba76a4fe9831717cac715a4b192169ad6cbc43",
-        "src/content/packages/puppet/README.md": "401513ef87e78330845636f5130ab0bd39cf4954cd1f46d1455624faa1a53f81"
+        "src/content/packages/puppet/README.md": "e24a38dfeeef46bb63017a6782be0fb5949bde855a35144b6c91e164dbd270cb"
       }
     },
     "atlas": {
       "package": "argus-atlas",
       "repo": "smk762/argus-atlas",
       "branch": "dev",
-      "commit": "4a05137b7e82de0ab28c6f14dce3016d8a5167ca",
-      "version": "0.5.0rc2.dev14+g4a05137",
+      "commit": "b7aff33b15e67ab3faf7a38ecc4f0b016e421bee",
+      "version": "0.5.0rc2.dev16+gb7aff33",
       "pages": [
         {
           "file": "README.md",
@@ -342,15 +342,15 @@
         "src/content/packages/atlas/docs/relief.md": "1a6483ccc14298e8398453250120158ecc9893c0c83858804029ec8a1eb467fd",
         "src/content/packages/atlas/docs/styles.md": "d39f96734bd70d51361c181455b90f6649ab4f52428cc5549c1c8c53936419ca",
         "src/content/packages/atlas/docs/your-first-bake.md": "19c436427f0554ec27b6bcec0dde6da8dd91f2b2b58a7fe7242f82cd5658af79",
-        "src/content/packages/atlas/README.md": "c9fc3d97274cdec774d3e2ae5f1b7f33a9e14b7d9d3a57fbc0923343337e3e20"
+        "src/content/packages/atlas/README.md": "1e153f64a7d3b087ab61fa89b180dcb6d204fde82d16de09bcb8fbd9a02d8350"
       }
     },
     "darkroom": {
       "package": "argus-darkroom",
       "repo": "smk762/argus-darkroom",
       "branch": "dev",
-      "commit": "67173c722be8926df73fdf793b9261b6d6046c1f",
-      "version": "0.3.1.dev26+g67173c7",
+      "commit": "5ad28d2bdc8e7d4e131d23504a071286bf152e92",
+      "version": "0.3.1.dev28+g5ad28d2",
       "pages": [
         {
           "file": "README.md",
@@ -365,7 +365,7 @@
       ],
       "held": [],
       "files": {
-        "src/content/packages/darkroom/README.md": "572571fb6d09f7dc64b97f664f249248148f6c1670c505afa72c893b42a672cc",
+        "src/content/packages/darkroom/README.md": "79e8e79357ef40974f132092068f9ef806f0426a00396bf216ebd6f4d92f1ef6",
         "src/content/packages/darkroom/spec.md": "bf9b624864f16505bcb4d864212d35374d7d2e15638aeda9acb77fe53605051c"
       }
     },
@@ -373,8 +373,8 @@
       "package": "argus-mint",
       "repo": "smk762/argus-mint",
       "branch": "dev",
-      "commit": "00e4fd1763cff77f46d36fac7b6de6ce475eab8d",
-      "version": "0.3.2.dev11+g00e4fd1",
+      "commit": "7a9ae180ebb50f0fe4118dcf82e004d3328e4eeb",
+      "version": "0.3.2.dev13+g7a9ae18",
       "pages": [
         {
           "file": "README.md",
@@ -426,15 +426,15 @@
         "src/content/packages/mint/docs/deploy.md": "d14eff5259b7044b248ac4edeeb000652436b69b92585b0aa58e239d842c93b8",
         "src/content/packages/mint/docs/drafts.md": "660ab17f48bac28345d7e8e8e2b3dc243e4980add1610332c7ddad7813e7dbf4",
         "src/content/packages/mint/docs/review.md": "372a6a600f428730990991bf0aadbdc7bad2bec713294786e05e091ef8268bc4",
-        "src/content/packages/mint/README.md": "e533ea76b203b0eeedca8a1d4484ffeca630f7396716eca59c3582046608d537"
+        "src/content/packages/mint/README.md": "23c97818b7c0683731399cc6cbc3b8cb23a3a8f3d97043db052bcbe281fa04dd"
       }
     },
     "survey": {
       "package": "argus-survey",
       "repo": "smk762/argus-survey",
       "branch": "dev",
-      "commit": "766e9f6cdafa029e9bff27a7937ceba7b4842622",
-      "version": "0.2.1.dev12+g766e9f6",
+      "commit": "737ae34d7cdd100436a790a1486d4f8b9b98b3bb",
+      "version": "0.2.1.dev14+g737ae34",
       "pages": [
         {
           "file": "README.md",
@@ -504,7 +504,7 @@
         "src/content/packages/survey/docs/provenance.md": "7229dbcf734f651912d5994e03912e817adfc2c9e2482253335eb687020957cd",
         "src/content/packages/survey/docs/runbook.md": "d386dc9f7ad0a14271c29a28b7a75dffe35624f54ff9a2d1ca5e5e5764887035",
         "src/content/packages/survey/docs/steps.md": "92dbb51ffc2bfb567c6f7136e5bf132bb738f648f23670e2bfde6dc30aa66a4c",
-        "src/content/packages/survey/README.md": "ae523db5b033e0d08dfa9780472fbecb83aeba1640e57d3aaf798097942e1541",
+        "src/content/packages/survey/README.md": "3362adc99404534875cdf1a6873b10a819768503125ec65486c6342fca8f3232",
         "src/content/packages/survey/SPEC.md": "8661193aaf7843995291e0a2f479d1dc07aa4c688b91d66b71ab918b6aa4d618"
       }
     },
@@ -512,8 +512,8 @@
       "package": "argus-mask",
       "repo": "smk762/argus-mask",
       "branch": "dev",
-      "commit": "50dccc6f76ba48f37bc23eb4b1427a22635e899d",
-      "version": "0.4.1.dev23+g50dccc6",
+      "commit": "6427653cf425268dd548b82c53bd28a5e0bd5a67",
+      "version": "0.4.1.dev25+g6427653",
       "pages": [
         {
           "file": "README.md",
@@ -572,7 +572,7 @@
         "src/content/packages/mask/docs/splat-heads.md": "8bd65f1847a9cc687d0347e0f7eaf1797028693df6e97aad360be25afc61d148",
         "src/content/packages/mask/docs/synthetic-faces.md": "9137dbbd4683ff764f8e3d19f4aeab80206d9d92e6e3d7c5c8763cf07ecb14c1",
         "src/content/packages/mask/docs/voices.md": "89d3ffe9fde0d791c8f6d41ba9067b27aeb7347c68dc65fcead7a37e63f1d9b3",
-        "src/content/packages/mask/README.md": "5b8545e206501553d3944fbd4de4388a3b79bd0bf8d6aef6fc1c4970dc16b535",
+        "src/content/packages/mask/README.md": "cf8e4033442fc0c498750f7ad6eb1673bdc8a5dcc0d29c2774d8d945e6b1c810",
         "src/content/packages/mask/spec.md": "8bd08276bd452fb54685978b7662af3084167f90fea15e444e955db3e66d03bf"
       }
     },
@@ -809,8 +809,8 @@
       "package": "argus-cortex",
       "repo": "smk762/argus-cortex",
       "branch": "dev",
-      "commit": "ba18cb8fdc15c543b4612478c68b46550c7798e7",
-      "version": "0.16.2.dev51+gba18cb8",
+      "commit": "eac2c5f7f91a1b973af2de30ca432d4020aee8d9",
+      "version": "0.17.0",
       "pages": [
         {
           "file": "README.md",
