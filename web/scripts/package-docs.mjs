@@ -24,7 +24,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { denylistFromEnv, opsecFindings } from "./opsec.mjs";
-import { BRANCH, PACKAGES, releaseOf, repoImages, slugOf, titleOf, versionFrom } from "./package-docs-lib.mjs";
+import { ADR_DIR, adrFiles, adrOf, BRANCH, isAdrFile, PACKAGES, releaseOf, repoImages, slugOf, titleOf, versionFrom } from "./package-docs-lib.mjs";
 
 // The Next app's root (web/): every recorded path is relative to it.
 const frontend = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -68,7 +68,11 @@ async function fetchPackage(pkg) {
     const commit = git("rev-parse", "HEAD").toString().trim();
     const version = versionAt(git, commit);
     const show = (path) => git("show", `${commit}:${path}`);
-    const docs = Object.fromEntries(pkg.docs.map((path) => [path, show(path).toString()]));
+    // The allowlist, then the ADRs the commit has (the index and the numbered records, see adrFiles).
+    const listed = git("ls-tree", "--name-only", commit, "--", `${ADR_DIR}/`).toString().split("\n").filter(Boolean);
+    const adrs = adrFiles(listed);
+    if (adrs.length === 0 && listed.some((path) => isAdrFile(path))) console.log(`${pkg.repo}: ${ADR_DIR}/ has records but no README.md index, so none are imported`);
+    const docs = Object.fromEntries([...pkg.docs, ...adrs].map((path) => [path, show(path).toString()]));
     const held = Object.fromEntries((pkg.held ?? []).map((path) => [path, show(path).toString()]));
     const images = {};
     for (const [path, text] of Object.entries(docs)) for (const at of repoImages(pkg, path, text)) images[at] = show(at);
@@ -130,7 +134,7 @@ async function pull(shorts) {
       branch: BRANCH,
       commit,
       version,
-      pages: pkg.docs.map((file) => ({ file, slug: slugOf(file), title: titleOf(pkg, file, docs[file]) })),
+      pages: Object.keys(docs).map((file) => pageRecord(pkg, file, docs[file])),
       held: pkg.held ?? [],
       files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b))),
     };
@@ -139,6 +143,12 @@ async function pull(shorts) {
   // Nav order, whatever order the packages were pulled in.
   record.packages = Object.fromEntries(PACKAGES.filter((pkg) => record.packages[pkg.short]).map((pkg) => [pkg.short, record.packages[pkg.short]]));
   await writeFile(RECORD_PATH, `${JSON.stringify(record, null, 2)}\n`);
+}
+
+/** A page's entry in the record: its file, route and title, and an ADR's front matter. */
+function pageRecord(pkg, file, text) {
+  const adr = adrOf(file, text);
+  return { file, slug: slugOf(file), title: titleOf(pkg, file, text), ...(adr ? { adr } : {}) };
 }
 
 const COMMENT =
@@ -181,7 +191,11 @@ export async function check(record, denylist = denylistFromEnv()) {
     if (!entry.version) problems.push(`${pkg.short}: the record has no version`);
     const pages = (entry.pages ?? []).map((page) => page.file);
     if ((entry.held ?? []).join() !== (pkg.held ?? []).join()) problems.push(`${pkg.short}: the record's held files are not the registry's${pullHint(pkg.short)}`);
-    if (pages.join() !== pkg.docs.join()) problems.push(`${pkg.short}: the record's pages (${pages.join(", ")}) are not the allowlist (${pkg.docs.join(", ")})${pullHint(pkg.short)}`);
+    // The allowlist, then the ADRs as adrFiles orders them (which ones exist upstream is the pull's to say).
+    const expectedPages = [...pkg.docs, ...adrFiles(pages.filter((file) => isAdrFile(file)))];
+    if (pages.join() !== expectedPages.join()) {
+      problems.push(`${pkg.short}: the record's pages (${pages.join(", ")}) are not the allowlist and its ADRs (${expectedPages.join(", ")})${pullHint(pkg.short)}`);
+    }
 
     const listed = entry.files ?? {};
     const onDisk = [...(await listFiles(contentDir(pkg.short))), ...(await listFiles(imagesDir(pkg.short)))];
@@ -200,6 +214,7 @@ export async function check(record, denylist = denylistFromEnv()) {
       const text = await readFile(join(frontend, path), "utf8").catch(() => "");
       if (page.slug !== slugOf(page.file)) problems.push(`${path}: the record's slug ${page.slug} should be ${slugOf(page.file)}`);
       if (page.title !== titleOf(pkg, page.file, text)) problems.push(`${path}: the record's title ${JSON.stringify(page.title)} is not the file's`);
+      if (JSON.stringify(page) !== JSON.stringify(pageRecord(pkg, page.file, text))) problems.push(`${path}: the record's entry is not the file's (front matter changed?)${pullHint(pkg.short)}`);
       for (const hit of opsecFindings(text, denylist)) problems.push(`${path}:${hit.line}: opsec: ${hit.rule}`);
     }
   }

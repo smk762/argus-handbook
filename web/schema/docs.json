@@ -815,17 +815,140 @@
       "package": "argus-cortex",
       "repo": "smk762/argus-cortex",
       "branch": "dev",
-      "commit": "eac2c5f7f91a1b973af2de30ca432d4020aee8d9",
-      "version": "0.17.0",
+      "commit": "83d5cf12b67587bc37de4e577a9958a21bc585dc",
+      "version": "0.17.1.dev4+g83d5cf1",
       "pages": [
         {
           "file": "README.md",
           "slug": "",
           "title": "argus-cortex"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-record-architecture-decisions.md",
+          "slug": "adr/0001-record-architecture-decisions",
+          "title": "0001. Record architecture decisions as MADR ADRs",
+          "adr": {
+            "number": 1,
+            "status": "accepted",
+            "date": "2026-11-28",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-share-code-through-cortex-and-talk-over-http.md",
+          "slug": "adr/0002-share-code-through-cortex-and-talk-over-http",
+          "title": "0002. Share code through argus-cortex; talk across repos over HTTP",
+          "adr": {
+            "number": 2,
+            "status": "accepted",
+            "date": "2026-07-07",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-paved-roads-for-dangerous-operations.md",
+          "slug": "adr/0003-paved-roads-for-dangerous-operations",
+          "title": "0003. One cortex helper per dangerous operation: fs, net, auth, limits",
+          "adr": {
+            "number": 3,
+            "status": "accepted",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-share-the-gpu-through-one-lease-contract.md",
+          "slug": "adr/0004-share-the-gpu-through-one-lease-contract",
+          "title": "0004. Share the GPU through one lease contract in cortex",
+          "adr": {
+            "number": 4,
+            "status": "accepted",
+            "date": "2026-10-30",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-dev-is-the-default-branch-main-only-takes-releases.md",
+          "slug": "adr/0005-dev-is-the-default-branch-main-only-takes-releases",
+          "title": "0005. dev is the default branch; main only takes releases",
+          "adr": {
+            "number": 5,
+            "status": "accepted",
+            "date": "2026-11-13",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-ci-through-argus-ci-reusable-workflows-pinned-at-v1.md",
+          "slug": "adr/0006-ci-through-argus-ci-reusable-workflows-pinned-at-v1",
+          "title": "0006. CI through argus-ci's reusable workflows, pinned at @v1",
+          "adr": {
+            "number": 6,
+            "status": "accepted",
+            "date": "2026-07-01",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-suite-rules-catalogue-with-a-shrinking-baseline.md",
+          "slug": "adr/0007-suite-rules-catalogue-with-a-shrinking-baseline",
+          "title": "0007. Suite-wide lint rules in argus-ci, with a per-repo baseline that only shrinks",
+          "adr": {
+            "number": 7,
+            "status": "accepted",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0008-dragonhound-dev-is-the-only-public-copy-of-the-docs.md",
+          "slug": "adr/0008-dragonhound-dev-is-the-only-public-copy-of-the-docs",
+          "title": "0008. dragonhound.dev is the only public copy of the generated docs",
+          "adr": {
+            "number": 8,
+            "status": "accepted",
+            "date": "2026-11-14",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0009-containers-read-a-root-owned-group-readable-suite-file.md",
+          "slug": "adr/0009-containers-read-a-root-owned-group-readable-suite-file",
+          "title": "0009. Containers read the suite file as a root-owned, group-readable file from a directory mount",
+          "adr": {
+            "number": 9,
+            "status": "accepted",
+            "date": "2026-11-29",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
+        "src/content/packages/cortex/docs/adr/0001-record-architecture-decisions.md": "b58b7c20ee3bc1c1f990f9fe27a42d7c7a46ef9d0105e6c0eebb946d659e3699",
+        "src/content/packages/cortex/docs/adr/0002-share-code-through-cortex-and-talk-over-http.md": "da7573a256ddcc2cc935bc910a9e27b166192e77492beb2649a311208954f0c5",
+        "src/content/packages/cortex/docs/adr/0003-paved-roads-for-dangerous-operations.md": "454c63977f260d3ec174f842990bf1230dc571fe14e5ae8929ace37a86a8a3c1",
+        "src/content/packages/cortex/docs/adr/0004-share-the-gpu-through-one-lease-contract.md": "2f2c355eaec73cd0212ded2afd42d7a50073daafdbe505cf7e127e03baf8c24b",
+        "src/content/packages/cortex/docs/adr/0005-dev-is-the-default-branch-main-only-takes-releases.md": "6ec36bf609d8a63f86540d2ad3612128d1c1582af43d8cfa9b2b1eb02365c618",
+        "src/content/packages/cortex/docs/adr/0006-ci-through-argus-ci-reusable-workflows-pinned-at-v1.md": "835e3a206679bd1af43731114f5c17ab53ef4eeba08107688911c46f347d713b",
+        "src/content/packages/cortex/docs/adr/0007-suite-rules-catalogue-with-a-shrinking-baseline.md": "bb6edaf95064d93a50baea64c69f9f466785f30e30987983604ef87e6c3de216",
+        "src/content/packages/cortex/docs/adr/0008-dragonhound-dev-is-the-only-public-copy-of-the-docs.md": "1762c8f0b310879d1a6e820e8dca76ac9471dd13c92b3179f000e2ef32a948e1",
+        "src/content/packages/cortex/docs/adr/0009-containers-read-a-root-owned-group-readable-suite-file.md": "f22cb4dddd258117623925dcadc95b5a5af696575f25e6677817a396d0fe3f45",
+        "src/content/packages/cortex/docs/adr/README.md": "ff88a95775740f4a78003bf73ffe9c324ab3059855c1b3a67d1fed2938b6417e",
         "src/content/packages/cortex/README.md": "8bb8b87ac6351547474a3a61674e08863a2f8d6d74ac69a4013339564acb71e8"
       }
     },
