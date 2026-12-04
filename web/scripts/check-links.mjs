@@ -9,13 +9,16 @@
 //   node scripts/check-links.mjs [--list]   (npm run docs:links)
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const SOURCES = [join(ROOT, "src/app"), join(ROOT, "src/components"), join(ROOT, "src/content"), join(ROOT, "src/lib")];
 // The imported package docs (src/content/packages) are left out: each package
 // owns its links, so this stays about the handbook's own pages.
 const SKIP = new Set([join(ROOT, "src/content/packages")]);
-const URL_RE = /https?:\/\/[^\s"'`<>)\]]+/g;
+// `)` is allowed inside a URL (`https://en.wikipedia.org/wiki/Foo_(bar)`); urlsIn
+// trims a closing paren only when it is unbalanced, as a markdown link's is.
+const URL_RE = /https?:\/\/[^\s"'`<>\]]+/g;
 
 function walk(dir) {
   if (SKIP.has(dir)) return [];
@@ -38,15 +41,27 @@ function isPublic(url) {
   return host.includes(".") && host !== "host.docker.internal" && !/^[\d.]+$/.test(host);
 }
 
+/** A matched URL without the punctuation after it: trailing `.,;:`, and any `)` it has no `(` for. */
+function trimUrl(raw) {
+  let url = raw;
+  for (;;) {
+    url = url.replace(/[.,;:]+$/, "");
+    if (!url.endsWith(")") || url.split("(").length >= url.split(")").length) return url;
+    url = url.slice(0, -1);
+  }
+}
+
+/** Every public external URL in `text`, in order, repeats kept. */
+export function urlsIn(text) {
+  return [...text.matchAll(URL_RE)]
+    .map((m) => trimUrl(m[0]))
+    .filter((url) => !url.includes("${") && isPublic(url)); // not a template literal, nor an example URL (localhost, a compose service name)
+}
+
 function collect() {
   const urls = new Map();
   for (const file of SOURCES.flatMap(walk)) {
-    for (const m of readFileSync(file, "utf8").matchAll(URL_RE)) {
-      const url = m[0].replace(/[.,;:]+$/, "");
-      if (url.includes("${")) continue; // template literal, not a link
-      if (!isPublic(url)) continue; // an example URL (localhost, a compose service name)
-      if (!urls.has(url)) urls.set(url, file.slice(ROOT.length));
-    }
+    for (const url of urlsIn(readFileSync(file, "utf8"))) if (!urls.has(url)) urls.set(url, file.slice(ROOT.length));
   }
   return urls;
 }
@@ -69,23 +84,27 @@ async function check(url) {
   return last;
 }
 
-const urls = collect();
-if (process.argv.includes("--list")) {
-  for (const url of urls.keys()) console.log(url);
-  process.exit(0);
+async function main() {
+  const urls = collect();
+  if (process.argv.includes("--list")) {
+    for (const url of urls.keys()) console.log(url);
+    process.exit(0);
+  }
+
+  const queue = [...urls.keys()];
+  const failures = [];
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      for (let url = queue.shift(); url; url = queue.shift()) {
+        const problem = await check(url);
+        if (problem) failures.push({ url, problem, file: urls.get(url) });
+      }
+    }),
+  );
+
+  console.log(`checked ${urls.size} external links`);
+  for (const f of failures) console.log(`BROKEN ${f.url}  (${f.problem})  in ${f.file}`);
+  process.exit(failures.length ? 1 : 0);
 }
 
-const queue = [...urls.keys()];
-const failures = [];
-await Promise.all(
-  Array.from({ length: 6 }, async () => {
-    for (let url = queue.shift(); url; url = queue.shift()) {
-      const problem = await check(url);
-      if (problem) failures.push({ url, problem, file: urls.get(url) });
-    }
-  }),
-);
-
-console.log(`checked ${urls.size} external links`);
-for (const f of failures) console.log(`BROKEN ${f.url}  (${f.problem})  in ${f.file}`);
-process.exit(failures.length ? 1 : 0);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
