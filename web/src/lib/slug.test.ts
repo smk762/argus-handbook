@@ -32,6 +32,12 @@ describe("the MDX pages' heading ids", () => {
     expect(["Usage 1", "Usage", "Usage"].map(slug)).toEqual(["usage-1", "usage", "usage-2"]);
   });
 
+  it("leave a heading with no slug without an id, however many there are", async () => {
+    expect(await ids("## !!!\n\n## Setup\n\n## ???\n\n## 🚀\n")).toEqual([undefined, "setup", undefined, undefined]);
+    const slug = uniqueSlugger();
+    expect(["!!!", "???", "-"].map(slug)).toEqual(["", "", ""]);
+  });
+
   it("match slugify, which the JSX fallback uses", () => {
     expect(slugify("  概要 — Notes!  ")).toBe("概要-notes");
   });

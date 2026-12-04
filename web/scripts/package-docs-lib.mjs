@@ -376,14 +376,6 @@ export function releaseOf(tags, isAncestor) {
 
 const REMOTE = /^[a-z][a-z0-9+.-]*:|^\/\//i;
 
-/**
- * Where an image src points inside the package's own repo, as a repo path, or
- * null for anything else. A relative src resolves against the doc's folder; a
- * raw.githubusercontent.com URL into the same repo (atlas links its figures at
- * `main` that way) is read at the recorded commit instead, since the page's
- * `img-src` should need no third-party origin. Other remote images (badges)
- * are null: the renderer drops them and nothing fetches them.
- */
 /** `decodeURI`, or the string as written when it holds a malformed escape (`100%-coverage.md`): a doc's link never fails the build. */
 export function safeDecodeURI(path) {
   try {
@@ -393,16 +385,32 @@ export function safeDecodeURI(path) {
   }
 }
 
+/**
+ * Where an image src points inside the package's own repo, as a repo path, or
+ * null for anything else. A relative src resolves against the doc's folder; a
+ * raw.githubusercontent.com URL into the same repo (atlas links its figures at
+ * `main` that way) is read at the recorded commit instead, since the page's
+ * `img-src` should need no third-party origin. Other remote images (badges)
+ * are null: the renderer drops them and nothing fetches them. So is any path
+ * that, once decoded and normalized, leaves the repo (`..`, `../x`, `/x`) or
+ * names its root (`.`).
+ */
 export function repoImagePath(pkg, file, src) {
   const raw = `https://raw.githubusercontent.com/${pkg.repo}/`;
+  let path;
   if (src.startsWith(raw)) {
-    const path = src.slice(raw.length).split(/[?#]/)[0].split("/").slice(1).join("/");
-    return path ? posix.normalize(safeDecodeURI(path)) : null;
+    const rest = src.slice(raw.length).split(/[?#]/)[0].split("/").slice(1).join("/");
+    if (!rest) return null;
+    path = posix.normalize(safeDecodeURI(rest));
+  } else {
+    if (REMOTE.test(src) || src.startsWith("/") || src.startsWith("#")) return null;
+    path = posix.normalize(posix.join(posix.dirname(file), safeDecodeURI(src.split(/[?#]/)[0])));
   }
-  if (REMOTE.test(src) || src.startsWith("/") || src.startsWith("#")) return null;
-  const path = posix.normalize(posix.join(posix.dirname(file), safeDecodeURI(src.split(/[?#]/)[0])));
-  return path.startsWith("../") ? null : path;
+  return insideRepo(path) ? path : null;
 }
+
+/** A normalized repo path that stays inside the repo and names a file under it. */
+const insideRepo = (path) => path !== "." && path !== ".." && !path.startsWith("../") && !posix.isAbsolute(path);
 
 /** Every image a doc shows from its own repo, as repo paths (markdown images only: raw HTML is never rendered). */
 export function repoImages(pkg, file, markdown) {

@@ -19,11 +19,15 @@ export function slugify(text) {
     .replace(/^-|-$/g, "");
 }
 
-/** A per-page slugger: a repeat gets `-1`, `-2`, ... skipping any id already taken. */
+/**
+ * A per-page slugger: a repeat gets `-1`, `-2`, ... skipping any id already taken.
+ * Text with no slug (only punctuation or emoji) gets "" every time, never `-1`.
+ */
 export function uniqueSlugger() {
   const taken = new Set();
   return (/** @type {string} */ text) => {
     const base = slugify(text);
+    if (!base) return "";
     let id = base;
     for (let n = 1; taken.has(id); n++) id = `${base}-${n}`;
     taken.add(id);

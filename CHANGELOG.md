@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The opsec gate's home-path and host-mount rules catch a path after any character but a path or word one, so `file:///home/…`, `$PATH:/home/…`, `a,/srv/…`, `[/mnt/…]` and `<code>/mnt/…` are refused too; a container path that only contains the word (`/data/mnt/x`) still passes.
+- Imported images go through the opsec gate: `docs:pull` refuses, and `docs:check` reports, a hit in an SVG's source or in a PNG's, JPEG's or WebP's metadata (EXIF, XMP, comments, text chunks). Any other format is scanned whole, so the gate fails closed.
+- An image src that leaves the package's repo once decoded and normalized (`https://raw.githubusercontent.com/<repo>/main/../../x.png`, `%2e%2e/…`, `..`) is no longer resolved, raw.githubusercontent.com URLs included.
+- A heading whose text has no slug (only punctuation or emoji) gets no id, where a second one used to get `-1`.
+- `docs:links` keeps balanced parentheses in a URL (`…/wiki/Foo_(bar)`) instead of cutting it at the first `)`.
+- `check:overflow` really fails when the header link does a full page load: it marks the window before the click, where the old check compared against `/` and always passed.
+
 - The docs opsec gate reads every file under `src/app` and `src/content`, not only `.md`, `.mdx`, `.ts` and `.tsx`: a `.js`, `.json`, `.yaml`, `.txt`, `.svg` or `.css` source is checked too. Only tests and binary assets (images, icons, fonts) are skipped.
 - GPU host: immich-ml under argus-iris describes what iris 0.2.1 ships (`adapter: external`, `evict_by: stop`, the policy rule and `IRIS_AGENT_CONTAINERS`) instead of planned support. argus-iris is public, so its issue is linked again (#25).
 - Link previews: every page now has a 1200×630 card image (`web/src/app/opengraph-image.tsx`, drawn at build time and served as `image/png`) and a `summary_large_image` card. The home page's title no longer repeats the site name ("Argus docs · Argus docs"), and pages keep the site name and type in their Open Graph tags.

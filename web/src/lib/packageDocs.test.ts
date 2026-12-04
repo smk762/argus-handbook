@@ -18,6 +18,7 @@ import {
   isAdrFile,
   PACKAGES,
   releaseOf,
+  repoImagePath,
   slugOf,
   titleOf,
   versionFrom,
@@ -332,6 +333,19 @@ describe("link resolution", () => {
     expect(resolveImage("img/100%-x.png", curator, page)).toBeNull();
     expect(resolveLink("/docs/nudity%2Emd#x", curator, page)).toBe("/packages/curator/nudity#x");
     expect(resolveLink("/docs/nudity.md#x", curator, page)).toBe("/packages/curator/nudity#x");
+  });
+
+  it("never resolves an image outside the package's repo, raw.githubusercontent.com or relative", () => {
+    const raw = `https://raw.githubusercontent.com/${curator.repo}/main/`;
+    expect(repoImagePath(curator, "docs/nudity.md", `${raw}docs/img/a.png`)).toBe("docs/img/a.png");
+    expect(repoImagePath(curator, "docs/nudity.md", "img/a.png")).toBe("docs/img/a.png");
+    for (const src of [`${raw}../../x.png`, `${raw}%2e%2e/%2e%2e/x.png`, `${raw}..`, `${raw}.`, `${raw}docs/..`]) {
+      expect(repoImagePath(curator, "docs/nudity.md", src), src).toBeNull();
+    }
+    expect(repoImagePath(curator, "README.md", "..")).toBeNull();
+    expect(repoImagePath(curator, "README.md", ".")).toBeNull();
+    expect(repoImagePath(curator, "docs/nudity.md", "../../x.png")).toBeNull();
+    expect(repoImagePath(curator, "docs/nudity.md", "%2e%2e/%2e%2e/x.png")).toBeNull();
   });
 
   const transform = async (pkg: PackageDocs, docPage: PackageDocPage, markdown: string) => {
