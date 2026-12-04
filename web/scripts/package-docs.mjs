@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { denylistFromEnv, opsecFindings } from "./opsec.mjs";
+import { denylistFromEnv, imageOpsecFindings, opsecFindings } from "./opsec.mjs";
 import { ADR_DIR, adrFiles, adrOf, BRANCH, isAdrFile, PACKAGES, releaseOf, repoImages, slugOf, titleOf, versionFrom } from "./package-docs-lib.mjs";
 
 // The Next app's root (web/): every recorded path is relative to it.
@@ -95,9 +95,12 @@ async function pull(shorts) {
 
   // Gate everything first, so one refusal anywhere writes nothing.
   const refusals = [];
-  for (const [pkg, { docs }] of fetched) {
+  for (const [pkg, { docs, images }] of fetched) {
     for (const [path, text] of Object.entries(docs)) {
       for (const hit of opsecFindings(text, denylist)) refusals.push(`${pkg.repo} ${path}:${hit.line}: ${hit.rule}`);
+    }
+    for (const [path, data] of Object.entries(images)) {
+      for (const hit of imageOpsecFindings(path, data, denylist)) refusals.push(`${pkg.repo} ${path} (image text, line ${hit.line}): ${hit.rule}`);
     }
   }
   for (const [pkg, { held }] of fetched) {
@@ -204,6 +207,9 @@ export async function check(record, denylist = denylistFromEnv()) {
       const data = await readFile(join(frontend, path)).catch(() => null);
       if (data === null) problems.push(`${path} is in the record but missing${pullHint(pkg.short)}`);
       else if (sha256(data) !== hash) problems.push(`${path} does not match its sha256 in the record (hand-edited?)${pullHint(pkg.short)}`);
+      if (data !== null && path.startsWith(rel(imagesDir(pkg.short)) + "/")) {
+        for (const hit of imageOpsecFindings(path, data, denylist)) problems.push(`${path} (image text, line ${hit.line}): opsec: ${hit.rule}`);
+      }
     }
     for (const page of entry.pages ?? []) {
       const path = rel(join(contentDir(pkg.short), page.file));
