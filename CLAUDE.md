@@ -88,4 +88,4 @@ covers.
 
 ## Branches
 
-`dev` is the default branch and the base for every PR. The one exception is a PR stacked on another open PR into `dev`: it targets that PR's branch, then is retargeted to `dev` once its parent merges. Never open a PR against `main` or push to it directly. `main` only moves by fast-forwarding to `dev` (`git push origin origin/dev:main`), so it stays an ancestor of `dev`. A branch cut from `main` must be rebased or merged onto `origin/dev`, never the other way round. The site deploys from `dev`, so `main` marks releases only.
+`dev` is the default branch and the base for every PR. The one exception is a PR stacked on another open PR into `dev`: it targets that PR's branch, then is retargeted to `dev` once its parent merges. Never open a PR against `main` or push to it directly. `main` only moves by fast-forwarding to `dev` (`git push origin origin/dev:main`), so it stays an ancestor of `dev`. A branch cut from `main` must be rebased or merged onto `origin/dev`, never the other way round. `dev` deploys staging; production deploys from a `v*` release tag (`deploy.yml`).
