@@ -114,17 +114,22 @@ async function checkNavigation(page, route) {
     return a?.getAttribute("href") ?? null;
   }, route);
   if (!target) return ["navigation: no internal header link to follow"];
-  await page.evaluate(() => window.dhTheme.set("dark"));
+  // A marker on the window survives a client-side navigation and is gone after a
+  // full document load, whatever the two URLs are.
+  await page.evaluate(() => {
+    window.dhTheme.set("dark");
+    window.__dhClientNav = true;
+  });
   await page.locator(`header a[href="${target}"]`).first().click();
   await page.waitForURL((u) => u.pathname.replace(/\/$/, "") === target.replace(/\/$/, ""));
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => ({
-    full: performance.getEntriesByType("navigation")[0]?.name ?? "",
+    full: window.__dhClientNav !== true,
     pressed: [...document.querySelectorAll("[data-dh-theme-toggle]")].map((b) => b.getAttribute("aria-pressed")),
     theme: document.documentElement.dataset.theme ?? null,
   }));
   const out = [];
-  if (!new URL(r.full).pathname.startsWith(route)) out.push(`navigation: ${target} was a full page load, not a client-side navigation`);
+  if (r.full) out.push(`navigation: ${target} was a full page load, not a client-side navigation`);
   if (r.theme !== "dark") out.push(`navigation: data-theme=${r.theme} after a client-side navigation to ${target}`);
   if (!r.pressed.length || r.pressed.some((p) => p !== "true")) out.push(`navigation: toggle aria-pressed=[${r.pressed}] on a dark page after navigating to ${target}`);
   await page.evaluate(() => window.dhTheme.set(null));
