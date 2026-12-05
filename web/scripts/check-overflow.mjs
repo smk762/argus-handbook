@@ -29,6 +29,8 @@ import { createRequire } from "node:module";
 import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
+import { servedPath } from "./served-path.mjs";
+
 const args = process.argv.slice(2);
 const outDir = path.resolve(args.find((a) => !a.startsWith("--")) ?? "out");
 const width = Number(args.find((a) => a.startsWith("--width="))?.split("=")[1] ?? 390);
@@ -66,9 +68,8 @@ async function routes(dir, prefix = "/") {
 }
 
 async function resolveFile(urlPath) {
-  const clean = decodeURIComponent(urlPath.split("?")[0]);
-  const file = path.join(outDir, clean);
-  if (!file.startsWith(outDir)) return null;
+  const file = servedPath(outDir, urlPath);
+  if (file === null) return null;
   for (const candidate of [file, path.join(file, "index.html"), `${file}.html`]) {
     try {
       if ((await stat(candidate)).isFile()) return candidate;
