@@ -40,6 +40,14 @@ describe("opsecFindings", () => {
     for (const text of ["/data/mnt/models", "/app/home/x", "https://example.org/srv/x", "~/models"]) expect(opsecFindings(text), text).toEqual([]);
   });
 
+  // Audit pack-argus-handbook-c6df940265: Windows paths ignore case and take either slash, or an escaped backslash.
+  it("refuses a Windows home path in any case, with either slash", () => {
+    for (const text of ["C:\\Users\\alice", "c:\\users\\alice", "C:\\USERS\\alice", "C:/Users/alice", "C:\\\\Users\\\\alice", '{"p": "d:\\\\users\\\\alice"}']) {
+      expect(opsecFindings(text).map((f) => f.rule), text).toEqual(["home-path"]);
+    }
+    for (const text of ["C:\\Program Files\\x", "C:\\Users\\", "%USERPROFILE%\\models"]) expect(opsecFindings(text), text).toEqual([]);
+  });
+
   it("lets reserved example domains through (RFC 2606 / 6761)", () => {
     const text = "UA argus-quarry/0.1 (you@example.com), a@b.example.org, c@host.test, d@x.invalid, e@localhost.localhost";
     expect(opsecFindings(text)).toEqual([]);
@@ -73,29 +81,35 @@ const ROOT = join(__dirname, "..");
 const PUBLISHED = [join(ROOT, "app"), join(ROOT, "content")];
 
 /**
- * Whether the gate reads a file: every file under a published tree, so a `.js`, `.json`, `.yaml`, `.txt` or `.svg`
- * can't carry an address past it, except tests and binary assets (images, icons, fonts), which hold no text.
+ * How the gate reads a file under a published tree: as text (so a `.js`, `.json`, `.yaml`, `.txt` or `.svg` can't
+ * carry an address past it), as an image (its EXIF, XMP, comments and text chunks, through imageOpsecFindings), or
+ * not at all: only tests and fonts.
  */
-export function gated(name: string): boolean {
-  return !/\.test\.[cm]?[jt]sx?$/.test(name) && !/\.(png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf)$/i.test(name);
+export function gateKind(name: string): "text" | "image" | null {
+  if (/\.test\.[cm]?[jt]sx?$/.test(name) || /\.(woff2?|ttf|otf)$/i.test(name)) return null;
+  return /\.(png|jpe?g|gif|webp|avif|ico)$/i.test(name) ? "image" : "text";
 }
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) return files(p);
-    return gated(name) ? [p] : [];
+    return gateKind(name) ? [p] : [];
   });
 }
 
 // Audit pack-argus-handbook-58360036b3: the gate reads every text file, not four extensions.
-describe("gated", () => {
-  it("reads every text source and skips only tests and binary assets", () => {
+// Audit pack-argus-handbook-6b1f2ffee8: and the metadata of every image, which can carry text too.
+describe("gateKind", () => {
+  it("reads every text source and image, and skips only tests and fonts", () => {
     for (const name of ["page.mdx", "a.md", "x.ts", "y.tsx", "route.js", "c.jsx", "data.json", "nav.yaml", "nav.yml", "snippet.txt", ".env.example", "icon.svg", "globals.css"]) {
-      expect(gated(name), name).toBe(true);
+      expect(gateKind(name), name).toBe("text");
     }
-    for (const name of ["docsOpsec.test.ts", "Nav.test.tsx", "logo.png", "photo.JPG", "favicon.ico", "font.woff2"]) {
-      expect(gated(name), name).toBe(false);
+    for (const name of ["logo.png", "photo.JPG", "a.jpeg", "b.gif", "c.webp", "d.avif", "favicon.ico"]) {
+      expect(gateKind(name), name).toBe("image");
+    }
+    for (const name of ["docsOpsec.test.ts", "Nav.test.tsx", "font.woff2", "font.ttf"]) {
+      expect(gateKind(name), name).toBeNull();
     }
   });
 });
@@ -110,7 +124,9 @@ describe("published docs opsec gate", () => {
   });
   for (const file of PUBLISHED.flatMap(files)) {
     it(relative(ROOT, file), () => {
-      expect(opsecFindings(readFileSync(file, "utf8"), denylist())).toEqual([]);
+      const findings =
+        gateKind(file) === "image" ? imageOpsecFindings(file, readFileSync(file), denylist()) : opsecFindings(readFileSync(file, "utf8"), denylist());
+      expect(findings).toEqual([]);
     });
   }
 });
@@ -152,5 +168,75 @@ describe("imageOpsecFindings", () => {
 
   it("scans every printable run of a format it cannot parse", () => {
     expect(imageOpsecFindings("a.gif", Buffer.from("GIF89a\0\0comment /srv/host/x\0")).map((f) => f.rule)).toEqual(["server-path"]);
+  });
+
+  // Audit pack-argus-handbook-3759c4b043: EXIF XP* tags, a UNICODE UserComment and some XMP are UTF-16.
+  it("reads UTF-16 metadata, little- or big-endian", () => {
+    const le = Buffer.from("XPComment \\\\192.168.1.20\\share by C:\\Users\\alice", "utf16le");
+    const be = Buffer.from(le).swap16();
+    const exif = (text: Buffer) => {
+      const head = Buffer.from([0xff, 0xe1, 0, 0]);
+      head.writeUInt16BE(text.length + 8, 2);
+      return Buffer.concat([head, Buffer.from("Exif\0\0"), text]);
+    };
+    for (const text of [le, be]) {
+      expect(imageOpsecFindings("a.jpg", jpeg(exif(text))).map((f) => f.rule)).toEqual(["private-ip", "home-path"]);
+      expect(imageOpsecFindings("a.png", png(chunk("eXIf", text))).map((f) => f.rule)).toEqual(["private-ip", "home-path"]);
+      expect(imageOpsecFindings("a.gif", Buffer.concat([Buffer.from("GIF89a"), text])).map((f) => f.rule)).toEqual(["private-ip", "home-path"]);
+    }
+    expect(imageOpsecFindings("a.png", png(chunk("eXIf", Buffer.from("Software a tool", "utf16le"))))).toEqual([]);
+  });
+
+  // Audit pack-argus-handbook-e554f48823: no part of a PNG, JPEG or WebP goes unread.
+  it("reads a PNG's private and other non-pixel chunks, and bytes after IEND", () => {
+    expect(imageOpsecFindings("a.png", png(chunk("prVt", Buffer.from("path /home/alice/x")))).map((f) => f.rule)).toEqual(["home-path"]);
+    expect(imageOpsecFindings("a.png", png(chunk("iCCP", Buffer.from("/mnt/tank profile\0\0")))).map((f) => f.rule)).toEqual(["server-path"]);
+    expect(imageOpsecFindings("a.png", Buffer.concat([png(), Buffer.from("trailer 10.0.0.5")])).map((f) => f.rule)).toEqual(["private-ip"]);
+  });
+
+  it("reads a PNG that is truncated or has a chunk past the end as a whole file", () => {
+    const head = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const long = Buffer.from([0, 0, 0x10, 0, 0x49, 0x44, 0x41, 0x54]); // IDAT claiming 4 KiB
+    expect(imageOpsecFindings("a.png", Buffer.concat([head, long, Buffer.from(" /srv/host/x ")])).map((f) => f.rule)).toEqual(["server-path"]);
+    expect(imageOpsecFindings("a.png", Buffer.concat([head, chunk("IDAT", Buffer.from(" 10.0.0.5 "))])).map((f) => f.rule)).toEqual(["private-ip"]);
+  });
+
+  it("reads a JPEG through its scans to EOI, and bytes after it", () => {
+    const scan = Buffer.from([0xff, 0xda, 0, 2, 0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56]);
+    const later = Buffer.concat([Buffer.from([0xff, 0xd8]), scan, segment(0xfe, "late comment /home/alice"), Buffer.from([0xff, 0xd9])]);
+    expect(imageOpsecFindings("a.jpg", later).map((f) => f.rule)).toEqual(["home-path"]);
+    const appended = Buffer.concat([jpeg(), jpeg(segment(0xe1, "Exif\0\0 192.168.0.9"))]);
+    expect(imageOpsecFindings("a.jpg", appended).map((f) => f.rule)).toEqual(["private-ip"]);
+  });
+
+  it("reads a malformed JPEG as a whole file", () => {
+    const tiny = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 1]); // a segment length below 2
+    expect(imageOpsecFindings("a.jpg", Buffer.concat([tiny, Buffer.from(" /mnt/tank ")])).map((f) => f.rule)).toEqual(["server-path"]);
+    const stray = Buffer.from([0xff, 0xd8, 0x00]); // no marker where one belongs
+    expect(imageOpsecFindings("a.jpg", Buffer.concat([stray, Buffer.from(" /mnt/tank ")])).map((f) => f.rule)).toEqual(["server-path"]);
+    const noEoi = Buffer.concat([Buffer.from([0xff, 0xd8]), segment(0xdb, "  /mnt/tank  ")]); // a table, never read as text
+    expect(imageOpsecFindings("a.jpg", noEoi).map((f) => f.rule)).toEqual(["server-path"]);
+  });
+
+  it("reads a WebP's non-pixel chunks and what follows it, and a truncated one as a whole file", () => {
+    const riffChunk = (type: string, body: Buffer) => {
+      const head = Buffer.alloc(8);
+      head.write(type, 0, "latin1");
+      head.writeUInt32LE(body.length, 4);
+      return Buffer.concat([head, body, Buffer.alloc(body.length % 2)]);
+    };
+    const webp = (...chunks: Buffer[]) => {
+      const body = Buffer.concat([Buffer.from("WEBP"), ...chunks]);
+      const head = Buffer.from("RIFF\0\0\0\0");
+      head.writeUInt32LE(body.length, 4);
+      return Buffer.concat([head, body]);
+    };
+    expect(imageOpsecFindings("a.webp", webp(riffChunk("XMP ", Buffer.from("<x>/home/alice</x>")))).map((f) => f.rule)).toEqual(["home-path"]);
+    expect(imageOpsecFindings("a.webp", webp(riffChunk("prVt", Buffer.from("host 10.1.2.3")))).map((f) => f.rule)).toEqual(["private-ip"]);
+    expect(imageOpsecFindings("a.webp", Buffer.concat([webp(), Buffer.from(" /srv/host/x ")])).map((f) => f.rule)).toEqual(["server-path"]);
+    const truncated = webp(riffChunk("VP8 ", Buffer.from(" 10.1.2.3 ")));
+    truncated.writeUInt32LE(4096, 16); // the VP8 chunk claims more than the file holds
+    expect(imageOpsecFindings("a.webp", truncated).map((f) => f.rule)).toEqual(["private-ip"]);
+    expect(imageOpsecFindings("a.webp", webp(riffChunk("XMP ", Buffer.from("<x>a tool</x>"))))).toEqual([]);
   });
 });

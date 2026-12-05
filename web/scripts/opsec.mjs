@@ -40,7 +40,9 @@ const PATTERNS = [
   // The boundary only excludes path and word characters, so `file:///home/x`,
   // `$PATH:/home/x`, `a,/srv/x`, `[/mnt/x]` and `<code>/srv/x` are caught, while
   // a container path that merely contains the word (`/data/mnt/x`) is not.
-  { rule: "home-path", re: /(?<![A-Za-z0-9._-])(\/home\/[A-Za-z0-9._-]+|\/Users\/[A-Za-z0-9._-]+|[A-Z]:\\Users\\[A-Za-z0-9._-]+)/g },
+  // Windows paths are case-insensitive, and appear with `/`, `\` or an escaped
+  // `\\` (JSON, code samples), so `c:\users\x`, `C:/USERS/x` and `C:\\Users\\x` count.
+  { rule: "home-path", re: /(?<![A-Za-z0-9._-])(\/home\/[A-Za-z0-9._-]+|\/Users\/[A-Za-z0-9._-]+|[A-Za-z]:[\\/]+[Uu][Ss][Ee][Rr][Ss][\\/]+[A-Za-z0-9._-]+)/g },
   // Host mount points that only exist on one machine. Container paths
   // (`/data/…`, `/models`, `/app`) are the documented alternative.
   { rule: "server-path", re: /(?<![A-Za-z0-9._-])(\/(?:mnt|media|srv|volume\d+)\/[A-Za-z0-9._-]+)/g },
@@ -107,24 +109,70 @@ export function opsecFindings(text, denylist = []) {
 }
 
 /** Runs of printable text in binary data, one per line, so no rule spans two runs. */
-function printableRuns(data) {
+function utf8Runs(data) {
   return data
     .toString("utf8")
     .split(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd]+/)
-    .filter((run) => run.trim().length >= 4)
-    .join("\n");
+    .filter((run) => run.trim().length >= 4);
 }
 
-/** PNG text chunks (tEXt, zTXt, iTXt, decompressed) and EXIF (eXIf). */
+/**
+ * Runs of Latin text stored as UTF-16 (EXIF XPComment/XPAuthor/..., a UNICODE
+ * UserComment, some XMP), where each ASCII character is followed (LE) or led
+ * (BE) by a zero byte, so the UTF-8 split cuts it into single characters.
+ * Big-endian text read one byte in is little-endian, so the two alignments
+ * cover both. Anything outside Latin ends a run, which keeps the noise of
+ * binary data read as UTF-16 (mostly CJK and surrogates) out of the text.
+ */
+function utf16Runs(data) {
+  const runs = [];
+  for (const shifted of [data, data.subarray(1)]) {
+    const even = shifted.subarray(0, shifted.length - (shifted.length % 2));
+    for (const run of even.toString("utf16le").split(/[^\t\n\r\x20-\x7e\u00a0-\u024f]+/)) {
+      if (run.trim().length >= 4) runs.push(run);
+    }
+  }
+  return runs;
+}
+
+/** Every printable run, read as UTF-8 and as UTF-16, one per line. */
+function printableRuns(data) {
+  return [...utf8Runs(data), ...utf16Runs(data)].join("\n");
+}
+
+/** A structure the parser cannot follow: imageText falls back to scanning the whole file. */
+class Malformed extends Error {}
+
+/** `data[start, start + length)`, or Malformed if that runs past the end. */
+function within(data, start, length) {
+  if (start + length > data.length) throw new Malformed(`a block runs past the end of the file (${start} + ${length} > ${data.length})`);
+  return data.subarray(start, start + length);
+}
+
+// Chunks that hold only pixel data. Every other chunk is scanned, the ones the
+// spec gives no text to (iCCP, caBX/C2PA, private chunks) included.
+const PNG_PIXELS = new Set(["IDAT", "fdAT"]);
+
+/**
+ * PNG metadata: text chunks (tEXt, zTXt, iTXt, decompressed), EXIF, every other
+ * non-pixel chunk, and any bytes after IEND. A chunk that runs past the end,
+ * or no IEND, is Malformed.
+ */
 function pngText(data) {
   const out = [];
-  for (let at = 8; at + 8 <= data.length; ) {
+  for (let at = 8; ; ) {
+    if (at + 8 > data.length) throw new Malformed("PNG ends before IEND");
     const length = data.readUInt32BE(at);
     const type = data.toString("latin1", at + 4, at + 8);
-    const body = data.subarray(at + 8, at + 8 + length);
+    const body = within(data, at + 8, length);
+    within(data, at + 8 + length, 4); // the CRC
     at += 12 + length;
-    if (type === "tEXt" || type === "eXIf") out.push(printableRuns(body));
-    else if (type === "zTXt") {
+    if (type === "IEND") {
+      out.push(printableRuns(data.subarray(at)));
+      break;
+    }
+    if (PNG_PIXELS.has(type)) continue;
+    if (type === "zTXt") {
       const nul = body.indexOf(0);
       out.push(printableRuns(body.subarray(0, nul)), printableRuns(inflateSync(body.subarray(nul + 2))));
     } else if (type === "iTXt") {
@@ -134,16 +182,22 @@ function pngText(data) {
       const translated = body.indexOf(0, lang + 1);
       const text = body.subarray(translated + 1);
       out.push(printableRuns(body.subarray(0, translated)), printableRuns(compressed ? inflateSync(text) : text));
-    } else if (type === "IEND") break;
+    } else out.push(printableRuns(body));
   }
   return out.join("\n");
 }
 
-/** JPEG metadata: every APPn segment (JFIF, EXIF, XMP, ICC, ...) and comment, up to the image data. */
+/**
+ * JPEG metadata: every APPn segment (JFIF, EXIF, XMP, ICC, ...) and comment,
+ * through every scan to EOI, then any bytes after EOI (a trailer, a second
+ * JPEG with its own EXIF). A segment length below 2, a non-0xFF byte where a
+ * marker belongs, a segment past the end, or no EOI is Malformed.
+ */
 function jpegText(data) {
   const out = [];
-  for (let at = 2; at + 4 <= data.length; ) {
-    if (data[at] !== 0xff) break;
+  for (let at = 2; ; ) {
+    if (at + 2 > data.length) throw new Malformed("JPEG ends before EOI");
+    if (data[at] !== 0xff) throw new Malformed(`no JPEG marker at byte ${at}`);
     const marker = data[at + 1];
     if (marker === 0xff) {
       at += 1; // fill byte
@@ -153,31 +207,61 @@ function jpegText(data) {
       at += 2;
       continue;
     }
-    if (marker === 0xd9 || marker === 0xda) break; // end of image, or start of scan: no more metadata
+    if (marker === 0xd9) {
+      out.push(printableRuns(data.subarray(at + 2)));
+      break;
+    }
+    if (at + 4 > data.length) throw new Malformed("JPEG segment header runs past the end");
     const length = data.readUInt16BE(at + 2);
-    if ((marker >= 0xe0 && marker <= 0xef) || marker === 0xfe) out.push(printableRuns(data.subarray(at + 4, at + 2 + length)));
+    if (length < 2) throw new Malformed(`JPEG segment length ${length} at byte ${at}`);
+    const body = within(data, at + 4, length - 2);
+    if ((marker >= 0xe0 && marker <= 0xef) || marker === 0xfe) out.push(printableRuns(body));
     at += 2 + length;
+    if (marker === 0xda) {
+      // Entropy-coded data: 0xFF is followed by 0x00 (a stuffed byte), a restart
+      // marker or a fill byte; anything else is the next marker.
+      while (at < data.length) {
+        if (data[at] !== 0xff) at += 1;
+        else if (data[at + 1] === 0x00 || (data[at + 1] >= 0xd0 && data[at + 1] <= 0xd7)) at += 2;
+        else if (data[at + 1] === 0xff) at += 1;
+        else break;
+      }
+    }
   }
   return out.join("\n");
 }
 
-/** WebP metadata chunks (EXIF, XMP). */
+// Chunks that hold only image data. Every other chunk (EXIF, XMP, ICCP,
+// unknown ones) is scanned.
+const WEBP_PIXELS = new Set(["VP8 ", "VP8L", "ALPH", "ANMF"]);
+
+/**
+ * WebP metadata: every non-pixel chunk, and any bytes after the RIFF container.
+ * A chunk or container that runs past the end is Malformed.
+ */
 function webpText(data) {
   const out = [];
-  for (let at = 12; at + 8 <= data.length; ) {
+  const end = 8 + data.readUInt32LE(4);
+  if (end > data.length) throw new Malformed("WebP RIFF size runs past the end");
+  for (let at = 12; at < end; ) {
+    if (at + 8 > end) throw new Malformed("WebP chunk header runs past the container");
     const type = data.toString("latin1", at, at + 4);
     const length = data.readUInt32LE(at + 4);
-    if (type === "EXIF" || type === "XMP ") out.push(printableRuns(data.subarray(at + 8, at + 8 + length)));
+    if (at + 8 + length > end) throw new Malformed(`WebP chunk ${type} runs past the container`);
+    if (!WEBP_PIXELS.has(type)) out.push(printableRuns(data.subarray(at + 8, at + 8 + length)));
     at += 8 + length + (length % 2);
   }
+  out.push(printableRuns(data.subarray(end)));
   return out.join("\n");
 }
 
 /**
  * The text an image file carries, for the gate: an SVG's source, a PNG's,
- * JPEG's or WebP's metadata (EXIF, XMP, comments, text chunks). Any other
- * format, or one that will not parse, gives every printable run in the file,
- * so the gate fails closed rather than passing an image it cannot read.
+ * JPEG's or WebP's metadata (EXIF, XMP, comments, text and unknown chunks, and
+ * anything after the image's end). Any other format, or one whose structure
+ * does not parse (truncated, a bad length, a missing end marker), gives every
+ * printable run in the file, so the gate fails closed rather than passing an
+ * image it cannot read.
  * @param {string} path
  * @param {Buffer} data
  * @returns {string}
@@ -190,7 +274,7 @@ export function imageText(path, data) {
     if (data[0] === 0xff && data[1] === 0xd8) return jpegText(data);
     if (data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP") return webpText(data);
   } catch {
-    // A truncated or malformed file: scan all of it.
+    // A truncated or malformed file (Malformed, or a read past the end): scan all of it.
   }
   return printableRuns(data);
 }

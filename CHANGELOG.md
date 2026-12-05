@@ -32,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A heading whose text has no slug (only punctuation or emoji) gets no id, where a second one used to get `-1`.
 - `docs:links` keeps balanced parentheses in a URL (`…/wiki/Foo_(bar)`) instead of cutting it at the first `)`.
 - `check:overflow` really fails when the header link does a full page load: it marks the window before the click, where the old check compared against `/` and always passed.
+- The opsec gate reads UTF-16 metadata too (EXIF `XPComment`, `XPAuthor` and the other Windows tags, a UNICODE `UserComment`, some XMP), which the UTF-8 reading cut into single characters and dropped.
+- The image parsers leave nothing unread: a PNG's private and other non-pixel chunks (iCCP, caBX, custom ones), a JPEG's segments through every scan to EOI, a WebP's non-pixel chunks, and any bytes after the image's end are scanned. A chunk or segment that runs past the end, a JPEG segment length below 2, a stray byte where a JPEG marker belongs, or a missing IEND/EOI makes the gate scan the whole file instead of passing what it had read.
+- The vitest opsec gate scans the metadata of the images under `src/app` and `src/content` (`favicon.ico`, `apple-icon.png`), where it used to skip them; only tests and fonts are left out.
+- The home-path rule catches a Windows path in any case and with either slash or an escaped backslash (`c:\users\x`, `C:/USERS/x`, `C:\\Users\\x`).
+- `check:overflow`'s local server refuses a path that leaves `out/` for a sibling sharing its name as a prefix (`/../out-old/…`); it compared a bare string prefix.
 
 - The docs opsec gate reads every file under `src/app` and `src/content`, not only `.md`, `.mdx`, `.ts` and `.tsx`: a `.js`, `.json`, `.yaml`, `.txt`, `.svg` or `.css` source is checked too. Only tests and binary assets (images, icons, fonts) are skipped.
 - GPU host: immich-ml under argus-iris describes what iris 0.2.1 ships (`adapter: external`, `evict_by: stop`, the policy rule and `IRIS_AGENT_CONTAINERS`) instead of planned support. argus-iris is public, so its issue is linked again (#25).
