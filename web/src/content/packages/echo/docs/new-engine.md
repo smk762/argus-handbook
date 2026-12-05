@@ -4,6 +4,11 @@ Every echo engine is its own server, environment and image, but they share a ske
 **[engines/whisper/](../engines/whisper/)**, the newest engine and the closest to current conventions, rather than
 from whichever engine is nearest in kind. Each item names where whisper does it.
 
+A **hosted** engine, one that relays to a remote API and runs no model, skips the model manager, the admin routes,
+broker registration and `gpu-tenant.yaml`. It still serves `/health` as `ResidentHealth`, with `model_state: "cpu"`
+when it can serve and `"error"` when it can't. [engines/grok/](../engines/grok/) is the example
+([grok.md](grok.md)).
+
 ## The server (`engines/<engine>/<engine>_server.py`)
 
 - [ ] **One FastAPI app listening on `8031`** inside the container. A module docstring lists the routes, the GPU
@@ -17,7 +22,8 @@ from whichever engine is nearest in kind. Each item names where whisper does it.
       `argus_cortex.service.install_health(app, service="argus-echo", version=ECHO_VERSION, build=ECHO_REVISION,
       capabilities=CAPABILITIES, checks={"model": ...}, extra=_health_fields, check_ttl_s=0)`: top-level
       `model_state`, `busy` (a bool), `idle_s`, and a memory-only `gpu` block, plus `engine`, `model`, `device` and
-      **`capabilities`** (`_health_fields()`, `_gpu_block()`). A failed load is `status: degraded`, still `200`
+      **`capabilities`**, and `languages` (plus `honoured_fields` on a TTS engine; docs/api.md, Health)
+      (`_health_fields()`, `_gpu_block()`). A failed load is `status: degraded`, still `200`
       (argus-iris raises on anything else). `503 {"status": "loading"}` while loading, answered by the
       `_UnreadyHealth` middleware (`_health_unready()`), not by `readiness=`.
 - [ ] **A model manager**: `unloaded -> loading -> gpu <-> cpu -> unloaded`. Work holds a lease for its whole run;
@@ -48,11 +54,12 @@ from whichever engine is nearest in kind. Each item names where whisper does it.
 ## Tests (`engines/<engine>/tests/`)
 
 - [ ] A fake backend so no model, GPU or weights are needed (whisper's fake model and fake VAD).
-- [ ] `test_health`: `/health` validates as `ResidentHealth` and names its capabilities.
+- [ ] `test_health`: `/health` validates as `ResidentHealth`, names its capabilities, and lists `languages` that its
+      own normaliser accepts.
 - [ ] Admin routes closed without a token, open with it, 409 while busy.
 - [ ] Upload caps refuse before the model loads.
 - [ ] The manager: leases block eviction, keep-alive demotes then frees, a failed load lands in `error`.
-- [ ] Lint: `uvx ruff@0.15.16 check --select E9,F63,F7,F82 .` at least; new engines should pass full `ruff check`.
+- [ ] Lint: the root config's full rules (`uvx ruff@0.15.16 check .` and `uvx ruff@0.15.16 format --check .` from the engine's directory, as whisper and wyoming do). Add the directory to `make lint`/`make format`; don't add it to `pyproject.toml`'s exclude list or `engines.yml`'s errors-only list.
 
 ## Wiring
 
@@ -68,6 +75,7 @@ from whichever engine is nearest in kind. Each item names where whisper does it.
 - [ ] **CI**: the engine in `.github/workflows/engines.yml`'s test matrix and the `compose` job's profile loop, and in
       `release.yml`'s image matrix (`ghcr.io/smk762/argus-echo-<engine>`).
 - [ ] **Docs**: `docs/<engine>.md` (model choice, licences, VRAM, settings), its column or section in docs/api.md,
-      the README engine list, CLAUDE.md's Layout and any new "Must never happen" rows, and echo's row in
-      argus-cortex's SUITE.md (a PR in the same release).
+      the README engine list, CLAUDE.md's Layout, a row in INVARIANTS.md for each new rule a check enforces (or in
+      CLAUDE.md's "Must never happen (gaps)" until one does), and echo's row in argus-cortex's SUITE.md (a PR in
+      the same release).
 - [ ] **Check it live**: `argus-echo check http://127.0.0.1:<port>` passes for every capability it advertises.

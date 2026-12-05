@@ -60,15 +60,17 @@ with a unique local commit is never reset.
 
 ```bash
 docker compose up -d --build audit-api        # HTTP API and web UI on port 8765
-docker compose run --rm --no-deps auditor     # one ecosystem pass, then exit
+docker compose run --rm --no-deps --build auditor   # one ecosystem pass, then exit
 ```
 
 - Paths in `config/ecosystem.yaml` must exist inside the container. Bind-mount the mirrors at the same absolute paths,
   read-only.
 - `DATABASE_URL` and `REDIS_URL` must be reachable from the container, so not `127.0.0.1` unless it uses host networking.
 - The base service reserves an NVIDIA GPU. Remove the `deploy` block on a host without one.
-- Set `AI_AUDIT_API_TOKEN` (`openssl rand -hex 32`). Read-only pages need no authentication, so keep the port on loopback
-  (`AUDIT_API_BIND_IP=127.0.0.1`) or a trusted network.
+- Set `AI_AUDIT_API_TOKEN` (`openssl rand -hex 32`). Without it (or agent tokens, or `AI_AUDIT_AUTH_MODE`) every write
+  route answers 401; `AI_AUDIT_AUTH_OPEN=1` lets a local dev API take writes unauthenticated, never a served one.
+  Read-only pages need no authentication, so keep the port on loopback (`AUDIT_API_BIND_IP=127.0.0.1`) or a trusted
+  network.
 
 ## Nightly timers
 
@@ -76,8 +78,73 @@ docker compose run --rm --no-deps auditor     # one ecosystem pass, then exit
 bash scripts/install_overnight_timers.sh      # systemd user timers
 ```
 
-Units are in [contrib/systemd/user](../contrib/systemd/user). Set `AI_AUDIT_REST_TZ` to the host's timezone; the window
+Units are in [contrib/systemd/user](../contrib/systemd/user), all in the host's local time:
+
+| Timer | When | Runs |
+|---|---|---|
+| `ai-audit-rest` | daily 00:30 | `rest-run`: mirror sync, then the night conductor's missions until the window closes |
+| `ai-audit-batch-review` | daily 01:30 | `repo-run --batch`: the nightly repo audit of changed code (Batch API), then GC, trust and gates |
+| `ai-audit-docker-ecosystem` | daily 02:00 | the ecosystem run, in Docker |
+| `ai-audit-merge-poll` | hourly | the merge refresh of packs and RAG |
+| `ai-audit-wiki-refresh` | Sunday 04:30 | stale wiki pages, then the gated publish |
+| `ai-audit-hunt-weekly` | Sunday 19:00 | `ai-audit hunt-weekly`: the bughunt tool loop on Opus over the 6 repos that changed most, in the `hunter_weekly` lane ($15/month cap). Each run's cost and new vs already-known findings go to `reports/conductor/weekly_hunt.jsonl` |
+| `ai-audit-stranded` | daily 17:00 | `ai-audit stranded`: agent work left outside a PR (uncommitted, unpushed, pushed with no PR) in every suite checkout and its worktrees, and open PRs that are red, conflicting or labelled `needs-human`, to `reports/stranded.json`. Reports only; `--prune` removes merged, clean worktrees |
+| `ai-audit-watchdog` | hourly | `ai-audit watchdog` (#364): a free model check per lane, spend lanes gone quiet, merges the poll stopped retrying, repos the poll can't read and a scanner canary, then the model check and canary again inside `audit-api`. Writes `reports/watchdog.json` (`GET /audit/watchdog.json`), sends each failure to the status webhooks once a day and each recovery once. No paid model |
+| `ai-audit-replay` | Sunday 22:00 | `ai-audit replay`, the history replay. The informational `replay.identity` gate reads its report and is `insufficient` once that is 8 days old |
+
+Set `AI_AUDIT_REST_TZ` to the host's timezone; the window
 is in `config/rest_windows.yaml`. `ai-audit rest-run --force` runs outside it, and `--dry-run` stubs the workers.
+
+## Audit profiles
+
+A profile audits a repo set apart from the one in `config/`: a client's repo, a side project, anything whose findings
+shouldn't mix with the main set's metrics, packs or public docs. It is a directory outside git, by default
+`~/.config/ai-code-auditor/profiles/<name>/`:
+
+| File | What it holds |
+|---|---|
+| `profile.yaml` | `budget_usd` (required: the profile's monthly cap), and optionally `state_dir`, `database_url_env`, `api_base_url`, `rag`, `status_webhooks` |
+| `ecosystem.yaml`, `repo_mirrors.yaml` | Its repo set and mirrors, in the same schema as `config/`. Each repo is scanned from `~/mirrors/<name>` |
+| `architecture_rules.yaml`, `autonomy.yaml`, `ecosystem.md` | Optional. Absent means no rules, no PRs and no roles, never the main set's |
+| any other `config/*.yaml` | Optional override of the shared file, such as `generator.yaml` |
+
+Start from the example and validate it:
+
+```bash
+mkdir -p ~/.config/ai-code-auditor/profiles
+cp -r contrib/profiles/example ~/.config/ai-code-auditor/profiles/<name>   # then edit the copy
+ai-audit --profile <name> profile show
+ai-audit --profile <name> repo-run --sync-mirrors --batch --estimate     # prices the run, no API calls
+```
+
+`--profile <name>` (before the command) or `AI_AUDIT_PROFILE_DIR=<dir>` selects it in any process, the API included.
+Selecting it moves every state path (reports, packs, caches, decisions, the graph and a SQLite findings DB) under the
+profile's `state_dir`, and overrides the `.env` values that point at the main set's state or services. Without a
+profile nothing changes.
+
+In a profile:
+
+- Nothing is published: wiki builds and exports, the public topology, the demo tape and the docs bundle are refused,
+  as are the ecosystem run, the agent-awareness install and GitHub labels.
+- Status webhooks go only to the profile's own `status_webhooks`, and RAG only to its own `rag` collection. Without
+  them nothing is sent. Search is refused.
+- The suite-rules catalogue isn't run, and the scan prompt carries only the profile's own `ecosystem.md` roles.
+- Autonomy is `report` (packs, no PRs) until the profile's `autonomy.yaml` raises `default` and `ceiling`.
+- Spend is tagged with the profile in the shared ledger. Its lanes are its own, it stops at `budget_usd`, and it
+  still counts toward `AI_AUDIT_BUDGET_TOTAL_USD`. `ai-audit --profile <name> budget` shows it, and the default
+  `ai-audit budget` lists every profile's total.
+
+A nightly timer per profile runs `repo-run --sync-mirrors --batch` from the template units
+`ai-audit-profile@.service` and `.timer`:
+
+```bash
+ai-audit profile schedule --at 06:30         # checks the start time (the host's local time)
+bash scripts/install_overnight_timers.sh --profile <name> --at 06:30 [--no-enable]
+```
+
+The installer refuses a profile that doesn't validate, and a start time whose run (assumed an hour long) would overlap
+the rest window, another overnight timer or a GPU lease window listed in `config/gpu_lease.yaml`. A private repo clones
+and fetches with the timer host's git credentials.
 
 ## Status reports and webhooks
 

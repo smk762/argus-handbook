@@ -7,7 +7,12 @@ docker compose up --build
 ```
 
 Builds the CUDA image and gives it the GPU (it needs the NVIDIA container
-runtime). `CURATOR_GPU=0` in `.env` builds the CPU image instead. Releases
+runtime). On a host without it, add the CPU override in `.env`
+(`COMPOSE_FILE=docker-compose.yaml:docker-compose.cpu.yaml`): it builds the CPU
+image and drops the GPU reservation, which would otherwise stop `docker compose
+up`. `CURATOR_GPU=0` alone builds the CPU image but keeps the reservation. The
+API is published on `127.0.0.1` unless `CURATOR_BIND` says otherwise
+(`0.0.0.0` for a UI or peer on another host). Releases
 publish both: `ghcr.io/smk762/argus-curator:<version>` (CPU) and
 `:<version>-gpu` / `:latest-gpu`. The GPU image installs `[gpu]`, with the CUDA
 13 and cuDNN 9 libraries as NVIDIA's pip wheels on the python-slim base, so the
@@ -30,8 +35,9 @@ CPU, or when `device="cuda"` but onnxruntime has no CUDA provider (sessions
 would only run on CPU anyway). InsightFace's pack download happens before the
 load lease, so a cold start does not hold the GPU while weights hit the disk.
 
-- `ARGUS_GPU_COORDINATOR=lease` turns it on. `none`, the library default
-  without a broker URL, gates nothing; `.env.example` sets `lease`. Every argus process on the
+- With a broker URL set it is the broker's fallback (below). On a host with no
+  broker, `ARGUS_GPU_COORDINATOR=lease` turns it on alone; unset, with no broker
+  URL, nothing is gated. Every argus process on the
   host must name the same `ARGUS_GPU_LEASE_PATH` on a shared directory.
   Containers have their own `/tmp`, so compose mounts `ARGUS_GPU_LOCK_DIR`
   (`/tmp/argus-gpu` on the host) at `/run/argus-gpu` and uses
@@ -84,7 +90,7 @@ set, curator asks iris for each lease instead of taking the host lock
 | Variable | Value |
 |---|---|
 | `ARGUS_GPU_BROKER_URL` | `http://<GPU_HOST>:8120` |
-| `ARGUS_GPU_BROKER_TOKEN` | the suite's shared caller token. Put it in the suite file (`~/.config/argus/suite.env`, mode 600) or the host's `.env`, never in a repo. |
+| `ARGUS_GPU_BROKER_TOKEN` | the suite's shared caller token. Put it in the suite file (`~/.config/argus/suite.env`, mode 600; for the container, `/etc/argus/suite.env`, `root:argus`, mode 640, which compose mounts) or the host's `.env`, never in a repo. |
 | `ARGUS_GPU_BROKER_FALLBACK` | `lease` (default) or `none` |
 
 The URL and the token are all it takes. Leave `ARGUS_GPU_COORDINATOR` unset
