@@ -37,6 +37,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The vitest opsec gate scans the metadata of the images under `src/app` and `src/content` (`favicon.ico`, `apple-icon.png`), where it used to skip them; only tests and fonts are left out.
 - The home-path rule catches a Windows path in any case and with either slash or an escaped backslash (`c:\users\x`, `C:/USERS/x`, `C:\\Users\\x`).
 - `check:overflow`'s local server refuses a path that leaves `out/` for a sibling sharing its name as a prefix (`/../out-old/…`); it compared a bare string prefix.
+- The opsec gate inflates a PNG's ICC profile (iCCP) before reading it, decodes an SVG saved as UTF-16 or gzipped (`.svgz`), and reads the images an SVG embeds as `data:` URIs, EXIF and all.
+- The vitest opsec gate covers `web/public` too (icons, the web manifest, `_redirects`), and reads an SVG as an image rather than as UTF-8 text.
+- The opsec gate's functions take the denylist as a required argument, so a caller that leaves it out fails instead of skipping the private terms.
+- An imported doc's image under a hidden folder (`.claude/`), an agent or planning file name or a notebook is not resolved, as such a page isn't.
+- `docs:links` ends a URL before markdown emphasis, a strike, a JSX brace or an escape's backslash (`**https://…**`), which it used to request and report broken, and finds the sources from a checkout path with a space in it.
+- `check:overflow`'s local server answers 500 when serving a file fails, instead of an unhandled rejection that ended the check.
+- A heading slug keeps combining marks (Devanagari vowel signs, a decomposed accent), as GitHub's does.
+- The workflows pin `actions/checkout` and `actions/setup-node` to a full commit SHA (the tag in a comment), so a repointed tag can't change what CI runs.
 
 - The docs opsec gate reads every file under `src/app` and `src/content`, not only `.md`, `.mdx`, `.ts` and `.tsx`: a `.js`, `.json`, `.yaml`, `.txt`, `.svg` or `.css` source is checked too. Only tests and binary assets (images, icons, fonts) are skipped.
 - GPU host: immich-ml under argus-iris describes what iris 0.2.1 ships (`adapter: external`, `evict_by: stop`, the policy rule and `IRIS_AGENT_CONTAINERS`) instead of planned support. argus-iris is public, so its issue is linked again (#25).
@@ -46,7 +54,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Architecture decision records (#46): `docs:pull` imports each package's `docs/adr/` (the `README.md` index and every numbered `NNNN-*.md`, not the template) through the same opsec gate, and records each ADR's status, date, supersedes and superseded-by from its front matter. The index renders at `/packages/<short>/adr/` with its table of ADRs rebuilt from that front matter, and each ADR page shows its status line. argus-cortex's suite-wide ADRs 0001 to 0009 are the first, with its docs re-imported at its `dev` head.
 - argus-mint, argus-survey and argus-mask under `/packages/` (#5): each README, `docs/*.md` and design doc (survey's `SPEC.md`, mask's `spec.md`), with home-page entries linking their demos (Assay, Sightline, Mask).
 - An inbound-link check (`npm run check:inbound`, in CI after the build). `web/schema/inbound.json` lists the handbook pages and `#anchors` that other repos link to: Studio's concept pages and redirects, and the UI READMEs' `which-services` anchors. CI fails if the static export no longer has one, so a synced doc that renames a heading can't silently break them.
 - argus-quarry's and argus-forge's READMEs, no longer held: their host mount paths were replaced upstream (smk762/argus-quarry#36, smk762/argus-forge#39).
