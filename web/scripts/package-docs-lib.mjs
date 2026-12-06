@@ -393,7 +393,9 @@ export function safeDecodeURI(path) {
  * `img-src` should need no third-party origin. Other remote images (badges)
  * are null: the renderer drops them and nothing fetches them. So is any path
  * that, once decoded and normalized, leaves the repo (`..`, `../x`, `/x`) or
- * names its root (`.`).
+ * names its root (`.`), or that the allowlist keeps out: anything under a
+ * hidden folder (`.claude/`, `.github/`), an agent or planning file
+ * (CLAUDE, AGENTS, TODO) or a notebook.
  */
 export function repoImagePath(pkg, file, src) {
   const raw = `https://raw.githubusercontent.com/${pkg.repo}/`;
@@ -406,11 +408,14 @@ export function repoImagePath(pkg, file, src) {
     if (REMOTE.test(src) || src.startsWith("/") || src.startsWith("#")) return null;
     path = posix.normalize(posix.join(posix.dirname(file), safeDecodeURI(src.split(/[?#]/)[0])));
   }
-  return insideRepo(path) ? path : null;
+  return insideRepo(path) && !keptOut(path) ? path : null;
 }
 
 /** A normalized repo path that stays inside the repo and names a file under it. */
 const insideRepo = (path) => path !== "." && path !== ".." && !path.startsWith("../") && !posix.isAbsolute(path);
+
+/** A repo path the allowlist keeps out of the public docs, for an image as for a page. */
+const keptOut = (path) => path.split("/").some((part) => part.startsWith(".") || /^(CLAUDE|AGENTS|TODO)(\.|$)|notebook/i.test(part));
 
 /** Every image a doc shows from its own repo, as repo paths (markdown images only: raw HTML is never rendered). */
 export function repoImages(pkg, file, markdown) {

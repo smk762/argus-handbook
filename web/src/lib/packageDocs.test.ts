@@ -262,7 +262,7 @@ describe("the imported pages", () => {
   });
 
   it("pass the opsec gate as rendered", () => {
-    for (const [route, markup] of rendered) expect(opsecFindings(markup), route).toEqual([]);
+    for (const [route, markup] of rendered) expect(opsecFindings(markup, []), route).toEqual([]);
   });
 
   it("emit only in-site links that land on a page and a heading", () => {
@@ -346,6 +346,15 @@ describe("link resolution", () => {
     expect(repoImagePath(curator, "README.md", ".")).toBeNull();
     expect(repoImagePath(curator, "docs/nudity.md", "../../x.png")).toBeNull();
     expect(repoImagePath(curator, "docs/nudity.md", "%2e%2e/%2e%2e/x.png")).toBeNull();
+  });
+
+  // Audit pack-argus-handbook-64d21c599b: an image is kept out of the same paths a page is.
+  it("never resolves an image under an agent, planning or notebook path", () => {
+    const raw = `https://raw.githubusercontent.com/${curator.repo}/main/`;
+    for (const src of ["../.claude/x.png", "../.github/x.png", "../notebooks/fig.png", "notebook-assets/a.png", "../CLAUDE/x.png", "../TODO.png", `${raw}.claude/x.png`, `${raw}docs/notebooks/a.png`]) {
+      expect(repoImagePath(curator, "docs/nudity.md", src), src).toBeNull();
+    }
+    expect(repoImagePath(curator, "docs/nudity.md", "img/todo-list.png")).toBe("docs/img/todo-list.png");
   });
 
   const transform = async (pkg: PackageDocs, docPage: PackageDocPage, markdown: string) => {
