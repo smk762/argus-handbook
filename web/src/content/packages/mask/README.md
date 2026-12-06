@@ -244,11 +244,13 @@ http://<mask>:8109/?face=<id>&display=hld&kiosk=1&audio=external&delay=750
 
 The server speaks plain HTTP and WebSocket, and binds localhost by default. To put the viewer on other machines:
 
-1. Bind an address your TLS proxy can reach: `argus-mask serve --host <address>`.
+1. Bind an address your TLS proxy can reach, and as little else as you can (see below): `argus-mask serve --host <address>`.
 2. Proxy to it with TLS. Caddy forwards WebSocket upgrades without extra configuration.
 3. Name the proxy's origin in `ARGUS_MASK_CORS_ORIGINS`, for example `https://mask.example.org`.
 
 Both sockets, and every write, refuse a browser whose `Origin` is not in that list, unless the page came from the server's own host and that host is an IP address, `localhost`, or a name in `ARGUS_MASK_TRUSTED_HOSTS`. A screen opened at `http://<LAN_HOST>:8109` needs `ARGUS_MASK_TRUSTED_HOSTS=<LAN_HOST>`: a name is not trusted on its own, because under DNS rebinding another site's page sends its own name as both `Origin` and `Host`. Clients that send no `Origin`, such as the CLI, are allowed. There is no authentication: reaching the port is access.
+
+**A non-loopback `--host` opens every write to the whole network.** The `Origin` check stops another site's page in a browser. It does not stop a program: any machine that can reach the port can open a source socket or `POST /push` and `/speak`, driving a face and sending text to the TTS service, with no token. So bind an address that only the proxy can reach (loopback with the proxy on the same host, or a private Docker network), or firewall the port to the hosts that should drive faces. A server that screens only watch can run with `ARGUS_MASK_READ_ONLY=1`, which refuses every audio source.
 
 ### Face editor
 
@@ -359,7 +361,7 @@ Portrait tips and the by-hand CLI recipe stay in [docs/synthetic-faces.md § For
 
 ### Suite settings, peers and health
 
-Mask needs argus-cortex 0.16, and takes three things from it.
+Mask needs argus-cortex 0.19, and takes three things from it.
 
 - **Other services' URLs** are found with cortex's `peers`: mask's own variable first, then the suite-wide one, then the default.
 
@@ -371,7 +373,7 @@ Mask needs argus-cortex 0.16, and takes three things from it.
   | TTS (argus-echo's XTTS) | `ARGUS_MASK_TTS_URL` | `ARGUS_XTTS_URL` |
 
   `off` in mask's variable turns that service off for mask whatever the suite says. A value that is not an `http(s)` URL is a configuration error at startup that names the variable; it is never read as "not set", so a typo cannot quietly skip a portrait check. `ARGUS_MASK_TTS_URL` is the exception in shape: it is a stream endpoint with its path, or `wyoming://host:port`, and is used as written. Only when it is unset does mask use `ARGUS_XTTS_URL`, a base URL, at `/synthesise/stream`.
-- **The suite file.** Values several services share (the broker URL and token, the URLs above) can live once in `$XDG_CONFIG_HOME/argus/suite.env` (`.config/argus/suite.env` in your home directory; mode 600; `python -m argus_cortex.settings --init` makes one) instead of in each repo's `.env`. Mask reads the broker settings and the peer URLs from it; anything set in mask's own environment wins. In a container the file is read at `/etc/argus/suite.env`: `compose.yaml` has the mount as a commented-out line, because compose cannot skip a bind mount whose file is missing. The file must belong to the user the container runs as, or to root.
+- **The suite file.** Values several services share (the broker URL and token, the URLs above) can live once in `/etc/argus/suite.env` (root-owned, group `argus`, gid 8120, mode 640; `python -m argus_cortex.settings --container` prints the host steps, and `--as <uid>:8120` checks it against the image's user) instead of in each repo's `.env`. On the host, `$XDG_CONFIG_HOME/argus/suite.env` (mode 600) serves too. Mask reads the broker settings and the peer URLs from it; anything set in mask's own environment wins. `compose.yaml` mounts the directory `/etc/argus` read-only and adds group 8120, so the file reads whatever user the image runs as, and a host without the directory still starts.
 - **`GET /health`** on the server and the editor is cortex's `ServiceHealth`: `service` (`argus-mask`), `version`, `status`, `started_at`, `wire` (`mask_version`), `checks`, `read_only`, and `build` and `peer` when `ARGUS_BUILD` and `ARGUS_PEER` are set. Mask's own fields are beside it as before (the server's `driver`, `fps`, `free_vram_mb`, `faces`, `live`, `screens`, `aliases`; the editor's `ready`, `reason`, `building`, and `capabilities: ["editor"]`). It answers 200 whenever the process does: a driver that is down gives `status: "degraded"` and the `driver` check `ok: false`. `GET /health?checks=0` skips the check, for probes. `compose.yaml` labels the container (`argus.peer: mask`, `argus.service`, `argus.health`, `argus.port`) so argus-iris can list it. The Audio2Face server (`a2f`) is a peer too: its `/health` is a `ServiceHealth` with its own `ready`, `reason` and `busy` beside it, and compose labels it `argus.peer: a2f` (see [a2f/README.md](a2f/README.md#protocol)).
 
 ### GPU leases (argus-iris)

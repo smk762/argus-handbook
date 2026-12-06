@@ -5,8 +5,8 @@
       "package": "argus-lens",
       "repo": "smk762/argus-lens",
       "branch": "dev",
-      "commit": "3033ef79ba5ccff32b0734072c8c3789c64ca7e7",
-      "version": "0.15.1.dev53+g3033ef7",
+      "commit": "e61f364d2c261c141743d17bf5d1883321631c7b",
+      "version": "0.18.1.dev2+ge61f364",
       "pages": [
         {
           "file": "README.md",
@@ -87,34 +87,261 @@
           "file": "docs/supabase-writeup.md",
           "slug": "supabase-writeup",
           "title": "Supabase exporter and agent eval"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-run-every-backends-output-through-one-assembly-pipeline.md",
+          "slug": "adr/0001-run-every-backends-output-through-one-assembly-pipeline",
+          "title": "0001. Run every backend's output through one assembly pipeline; the model is only an input",
+          "adr": {
+            "number": 1,
+            "status": "accepted",
+            "date": "2026-04-17",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-write-captions-as-sidecars-that-never-overwrite-silently.md",
+          "slug": "adr/0002-write-captions-as-sidecars-that-never-overwrite-silently",
+          "title": "0002. Write captions as sidecars next to the image, and never overwrite one silently",
+          "adr": {
+            "number": 2,
+            "status": "accepted",
+            "date": "2026-04-17",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-keep-the-caption-result-wire-schema-additive.md",
+          "slug": "adr/0003-keep-the-caption-result-wire-schema-additive",
+          "title": "0003. Keep the CaptionResult wire schema additive, and record provenance without secrets",
+          "adr": {
+            "number": 3,
+            "status": "accepted",
+            "date": "2026-11-13",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-check-disputed-prose-claims-with-an-independent-verifier.md",
+          "slug": "adr/0004-check-disputed-prose-claims-with-an-independent-verifier",
+          "title": "0004. Check disputed prose claims with an independent verifier, which may abstain but never guesses",
+          "adr": {
+            "number": 4,
+            "status": "accepted",
+            "date": "2026-07-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-replay-recorded-captions-verbatim-and-record-lineage-only-on-opt-in.md",
+          "slug": "adr/0005-replay-recorded-captions-verbatim-and-record-lineage-only-on-opt-in",
+          "title": "0005. Replay recorded captions verbatim, never fall back to a live model, and record lineage only on opt-in",
+          "adr": {
+            "number": 5,
+            "status": "accepted",
+            "date": "2026-07-19",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-check-text-claims-over-http-and-drop-only-on-contradiction.md",
+          "slug": "adr/0006-check-text-claims-over-http-and-drop-only-on-contradiction",
+          "title": "0006. Check text claims against an OCR transcription read over HTTP, and drop one only when it is contradicted",
+          "adr": {
+            "number": 6,
+            "status": "accepted",
+            "date": "2026-11-20",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-check-posture-words-against-argus-puppet-over-http.md",
+          "slug": "adr/0007-check-posture-words-against-argus-puppet-over-http",
+          "title": "0007. Check posture words against argus-puppet's measured stance over HTTP, and never let a failed read change one",
+          "adr": {
+            "number": 7,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0008-reconcile-after-the-captions-gpu-lease-is-released.md",
+          "slug": "adr/0008-reconcile-after-the-captions-gpu-lease-is-released",
+          "title": "0008. Reconcile after the caption's GPU lease is released, and give sibling calls the caption's priority",
+          "adr": {
+            "number": 8,
+            "status": "accepted",
+            "date": "2026-12-02",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0009-fence-the-unauthenticated-server-at-the-source-root-and-the-network.md",
+          "slug": "adr/0009-fence-the-unauthenticated-server-at-the-source-root-and-the-network",
+          "title": "0009. Fence the unauthenticated server at the source root and the network",
+          "adr": {
+            "number": 9,
+            "status": "accepted",
+            "date": "2026-07-01",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0010-run-model-repo-code-only-when-hf-trust-remote-code-is-set.md",
+          "slug": "adr/0010-run-model-repo-code-only-when-hf-trust-remote-code-is-set",
+          "title": "0010. Run Python from a model repository only when HF_TRUST_REMOTE_CODE is set, in every loader",
+          "adr": {
+            "number": 10,
+            "status": "accepted",
+            "date": "2026-04-17",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0011-vendor-an-inference-only-ram-plus-port.md",
+          "slug": "adr/0011-vendor-an-inference-only-ram-plus-port",
+          "title": "0011. Vendor an inference-only RAM++ port, held to the upstream checkpoint's layout",
+          "adr": {
+            "number": 11,
+            "status": "accepted",
+            "date": "2026-10-25",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0012-let-a-request-choose-its-backend-never-fall-back.md",
+          "slug": "adr/0012-let-a-request-choose-its-backend-never-fall-back",
+          "title": "0012. Let a caption request choose its backend, with one engine per name and never a fallback",
+          "adr": {
+            "number": 12,
+            "status": "accepted",
+            "date": "2026-11-15",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0013-one-dataset-schema-module-for-every-database-exporter.md",
+          "slug": "adr/0013-one-dataset-schema-module-for-every-database-exporter",
+          "title": "0013. Keep one dataset schema module that every database exporter writes",
+          "adr": {
+            "number": 13,
+            "status": "accepted",
+            "date": "2026-11-29",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0014-lens-backends-specialise-cortex-backends.md",
+          "slug": "adr/0014-lens-backends-specialise-cortex-backends",
+          "title": "0014. Lens's backend classes specialise cortex's, and model calls go through cortex's RemoteBackend",
+          "adr": {
+            "number": 14,
+            "status": "accepted",
+            "date": "2026-11-30",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0015-refine-by-default-and-keep-only-rewrites-that-pass-the-checks.md",
+          "slug": "adr/0015-refine-by-default-and-keep-only-rewrites-that-pass-the-checks",
+          "title": "0015. Refine every variant with an LLM by default, and keep a rewrite only if it passes the caption checks",
+          "adr": {
+            "number": 15,
+            "status": "accepted",
+            "date": "2026-10-24",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0016-close-admin-unload-without-a-token-unless-bound-to-loopback.md",
+          "slug": "adr/0016-close-admin-unload-without-a-token-unless-bound-to-loopback",
+          "title": "0016. Close /admin/unload without a token unless the server is bound to loopback",
+          "adr": {
+            "number": 16,
+            "status": "accepted",
+            "date": "2026-12-04",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0017-lease-remote-ollama-models-from-argus-iris.md",
+          "slug": "adr/0017-lease-remote-ollama-models-from-argus-iris",
+          "title": "0017. Lease the remote Ollama models lens calls from argus-iris",
+          "adr": {
+            "number": 17,
+            "status": "accepted",
+            "date": "2026-12-05",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
+        "src/content/packages/lens/docs/adr/0001-run-every-backends-output-through-one-assembly-pipeline.md": "bc48d670e47dbbc90381f6fca36afb6c02910afd464c216a5416096316e79daf",
+        "src/content/packages/lens/docs/adr/0002-write-captions-as-sidecars-that-never-overwrite-silently.md": "a93f5959aacb6c5376bcaad54326862c8e75858813069184f1162ac292745f0a",
+        "src/content/packages/lens/docs/adr/0003-keep-the-caption-result-wire-schema-additive.md": "bf75d128c25f9bd644da907044e56994807705b96fd20b0735381d4ad3cbd9b9",
+        "src/content/packages/lens/docs/adr/0004-check-disputed-prose-claims-with-an-independent-verifier.md": "706016fb9d86f2e5dbde8eb59bd1c59d017ab488d6fbb4b86382771f732e1009",
+        "src/content/packages/lens/docs/adr/0005-replay-recorded-captions-verbatim-and-record-lineage-only-on-opt-in.md": "9cc28400fbad03846d57642acb480a3d6b3118bad9f8154325bd70433f1668c3",
+        "src/content/packages/lens/docs/adr/0006-check-text-claims-over-http-and-drop-only-on-contradiction.md": "5f3a6df7d0000799ccb1e5d11a1b19f051d71e9074c427fee642b83f7120ff85",
+        "src/content/packages/lens/docs/adr/0007-check-posture-words-against-argus-puppet-over-http.md": "7cd76662012cae8a07d2fcdf5e6592c6b470f498c5f465803279f8bc93f4be6f",
+        "src/content/packages/lens/docs/adr/0008-reconcile-after-the-captions-gpu-lease-is-released.md": "2902101b9afaeb1a5679a37882c5ea0e9ffc9d299d3713f4f59cfbe6678f39bc",
+        "src/content/packages/lens/docs/adr/0009-fence-the-unauthenticated-server-at-the-source-root-and-the-network.md": "1c2e22c53c9f9552a9d4acac8b6634a40a7064aa9bb43c55a94384b6651b412c",
+        "src/content/packages/lens/docs/adr/0010-run-model-repo-code-only-when-hf-trust-remote-code-is-set.md": "788581fb6980f6f0dc4cc94f883df1e5766c5e5f1af905b246224fd59809c0b2",
+        "src/content/packages/lens/docs/adr/0011-vendor-an-inference-only-ram-plus-port.md": "dab42a92807ad396fecbf1ae660c0c799379e192b0a631f24c394631706bbc34",
+        "src/content/packages/lens/docs/adr/0012-let-a-request-choose-its-backend-never-fall-back.md": "5fb563d969c6ed7d2722a76a362c80557e745dc75ffbd28a22db9651396bb9ab",
+        "src/content/packages/lens/docs/adr/0013-one-dataset-schema-module-for-every-database-exporter.md": "be9161120e3a5e5caf514a7b0ac7c1a5d38e76c991a03b823c5629bd0152d5c6",
+        "src/content/packages/lens/docs/adr/0014-lens-backends-specialise-cortex-backends.md": "a530c569265daf04cac639eae1737896dc05ca99ddaecfc5139cbdfcab57e23c",
+        "src/content/packages/lens/docs/adr/0015-refine-by-default-and-keep-only-rewrites-that-pass-the-checks.md": "101e284991ddc6f20a0c23a82f9d599291ace0360e1db2ecee33d9240fbb4b24",
+        "src/content/packages/lens/docs/adr/0016-close-admin-unload-without-a-token-unless-bound-to-loopback.md": "69dc8010c7e3cfd4f4d7833e95ff68c48097de5ef00141e4fc6d9a555be41c98",
+        "src/content/packages/lens/docs/adr/0017-lease-remote-ollama-models-from-argus-iris.md": "f327494d3aa2cc625821d55546aba13f4000caf748eb89a50caafc8e82a588df",
+        "src/content/packages/lens/docs/adr/README.md": "68b095da0d0a7837502621144fe14b8da50e696bbb1cdcadaae47eed70f9214e",
         "src/content/packages/lens/docs/backends.md": "dbeedacd4a0705763a56d45ee13d8705bc8593785bd42526e410723eff985a10",
-        "src/content/packages/lens/docs/caption-result.md": "5a413cd0dcf7c7d712b7fb37db0be2a0b9203458110d670374c6fc57907f95f0",
+        "src/content/packages/lens/docs/caption-result.md": "4aceec44946d6b56dead0b6db3139c7bae48de86bf3a8f33cf8dbccab6d1e8a5",
         "src/content/packages/lens/docs/cli.md": "c2759d7a447882247fb6e9075acbe17bf5065e3dd90b16ab725cf5c59bf10c24",
-        "src/content/packages/lens/docs/dataset-export.md": "48d858b26496092169a39bac6fa173a1e144891629a407436640e24c5d5c96ee",
-        "src/content/packages/lens/docs/docker.md": "d83a0dabeb68adf1e2c173db24e73f1fe9e7f2e9a70378fa4af21ad681f1fea8",
+        "src/content/packages/lens/docs/dataset-export.md": "4ae87f713610f145f7c037912821869707f52623d50835ec1508dbe8ab4b7306",
+        "src/content/packages/lens/docs/docker.md": "cac428ca675b6e586d9c5fe317a65cd960819dc1972d564bcbe4e5c9c261a231",
         "src/content/packages/lens/docs/evaluation.md": "27b44556d1d51ad9d575f099f60b584f65c754c0235fa49c95eac51d221baed5",
-        "src/content/packages/lens/docs/gpu-sharing.md": "63d51fcb8e5ab95d2e3740f79ac0dbe0f05df26ed4c1fdf89c36a618f9e35f6d",
+        "src/content/packages/lens/docs/gpu-sharing.md": "deda2e9df3d1be1d060da7f56342833e8ac314719090a037d79ed6897194527b",
         "src/content/packages/lens/docs/immich.md": "cd6bba0cf2f56c809309fa9ccff1eff7d1703fa7ec6cafcdc3c43e83bd73153b",
         "src/content/packages/lens/docs/install.md": "bcab5131dd59d0b60f82a4e08e1fe5f6609ed86915ca74401d3353b53d94ec3c",
-        "src/content/packages/lens/docs/reconciliation.md": "43611317a216129570763eaecdf7be0853e6790258c7be1122ecf0c43d1b17e6",
+        "src/content/packages/lens/docs/reconciliation.md": "070b45714015fbe71232aa5c97c05c37325ad22b9d9d35d8eff32c75cfdff1cb",
         "src/content/packages/lens/docs/refinement.md": "9a6ac0ce264ae86deedffc712e915bd8b4ad823f2032bdbbd5078308dabbeef1",
         "src/content/packages/lens/docs/replay.md": "232b956a09cbb4bab7d6c811b16e5eca25717441423f9ebb940a8ac7ca897ffb",
-        "src/content/packages/lens/docs/server.md": "4d434107d1f319493abfe8ee17b95f968cd6e28bf727bdc3e4694d68e9bdb4f8",
-        "src/content/packages/lens/docs/supabase-writeup.md": "1b4ae85eaa76152c752c2069e48e8b366406ac1020a0e0901da35bd5040d73e6",
+        "src/content/packages/lens/docs/server.md": "a8ad3fff5cbc122955b14439c5f8bbfb4eac21384c08d97eea106852ef3c65e4",
+        "src/content/packages/lens/docs/supabase-writeup.md": "7efd268e83d8333ba5db84bdc67639b26e9c4136d27184744ef075053c4a0b1d",
         "src/content/packages/lens/docs/usage.md": "8bef05fa2947c3008106e62c2cd70942b1544347a17d805226f6d541d3334205",
-        "src/content/packages/lens/README.md": "f4ad38d6b3950c6ebdf6a706694cfdf264e4eeb9bb373405e1dafff9640c3062"
+        "src/content/packages/lens/README.md": "02af728ec6dd18d05b7b353ff24be9b567ad148223b1b35d9cd1d6d47100028c"
       }
     },
     "curator": {
       "package": "argus-curator",
       "repo": "smk762/argus-curator",
       "branch": "dev",
-      "commit": "192d995cd2b7a363d4f088e660e04ac6ca38ed88",
-      "version": "0.24.1.dev14+g192d995",
+      "commit": "060c1b540eb4f253deb9ffd5b42896ff418fa129",
+      "version": "0.25.1.dev13+g060c1b5",
       "pages": [
         {
           "file": "README.md",
@@ -205,36 +432,211 @@
           "file": "docs/gpu.md",
           "slug": "gpu",
           "title": "Docker and the GPU"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-call-nudenet-over-http-never-import-it.md",
+          "slug": "adr/0001-call-nudenet-over-http-never-import-it",
+          "title": "0001. Call NudeNet over HTTP; never import it",
+          "adr": {
+            "number": 1,
+            "status": "accepted",
+            "date": "2026-10-25",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-under-18-exposure-is-a-hard-exclusion.md",
+          "slug": "adr/0002-under-18-exposure-is-a-hard-exclusion",
+          "title": "0002. An under-18 exposure is a hard exclusion no request can override",
+          "adr": {
+            "number": 2,
+            "status": "accepted",
+            "date": "2026-10-26",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-the-server-is-the-boundary-the-cli-is-unconstrained.md",
+          "slug": "adr/0003-the-server-is-the-boundary-the-cli-is-unconstrained",
+          "title": "0003. The server contains every path and gates destructive modes; the CLI stays unconstrained",
+          "adr": {
+            "number": 3,
+            "status": "accepted",
+            "date": "2026-07-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-version-the-manifest-apart-from-the-package.md",
+          "slug": "adr/0004-version-the-manifest-apart-from-the-package",
+          "title": "0004. Version the manifest apart from the package, and hold the version to a recorded row",
+          "adr": {
+            "number": 4,
+            "status": "accepted",
+            "date": "2026-07-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-hold-biometric-vectors-in-memory-only.md",
+          "slug": "adr/0005-hold-biometric-vectors-in-memory-only",
+          "title": "0005. Hold biometric vectors in memory only; persist plain distances, and purge with the scan",
+          "adr": {
+            "number": 5,
+            "status": "accepted",
+            "date": "2026-11-10",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-gate-consented-face-sets-at-select-and-export.md",
+          "slug": "adr/0006-gate-consented-face-sets-at-select-and-export",
+          "title": "0006. Bind a consented face set to its record by face distance, and re-check consent at select and export",
+          "adr": {
+            "number": 6,
+            "status": "accepted",
+            "date": "2026-11-10",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-cap-every-cuda-arena-and-run-fixed-shape-passes.md",
+          "slug": "adr/0007-cap-every-cuda-arena-and-run-fixed-shape-passes",
+          "title": "0007. Cap every CUDA arena and run models in fixed-shape passes under the lease",
+          "adr": {
+            "number": 7,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0008-keep-speech-a-separate-modality.md",
+          "slug": "adr/0008-keep-speech-a-separate-modality",
+          "title": "0008. Keep speech a separate modality, with its own profile, row and a speaker-disjoint split",
+          "adr": {
+            "number": 8,
+            "status": "accepted",
+            "date": "2026-11-20",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0009-bind-a-consented-voice-by-reference-distance.md",
+          "slug": "adr/0009-bind-a-consented-voice-by-reference-distance",
+          "title": "0009. Bind a consented voice by distance to its reference recordings, refuse a second voice, and never fall back",
+          "adr": {
+            "number": 9,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0010-select-and-export-share-one-plan.md",
+          "slug": "adr/0010-select-and-export-share-one-plan",
+          "title": "0010. Select and export run one plan_selection, and a split never puts a group in both parts",
+          "adr": {
+            "number": 10,
+            "status": "accepted",
+            "date": "2026-11-18",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0011-take-body-pose-from-argus-puppet-over-http.md",
+          "slug": "adr/0011-take-body-pose-from-argus-puppet-over-http",
+          "title": "0011. Take body pose from argus-puppet over HTTP, and never let it fail a scan",
+          "adr": {
+            "number": 11,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0012-find-servers-through-cortex-peer-urls.md",
+          "slug": "adr/0012-find-servers-through-cortex-peer-urls",
+          "title": "0012. Find detector servers through cortex's peer_url: curator's variable first, off to opt out",
+          "adr": {
+            "number": 12,
+            "status": "accepted",
+            "date": "2026-11-23",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0013-publish-the-api-on-loopback-and-take-the-gpu-by-override.md",
+          "slug": "adr/0013-publish-the-api-on-loopback-and-take-the-gpu-by-override",
+          "title": "0013. Publish the API on loopback unless .env opens it, and drop the GPU by a compose override",
+          "adr": {
+            "number": 13,
+            "status": "proposed",
+            "date": "2026-12-05",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
+        "src/content/packages/curator/docs/adr/0001-call-nudenet-over-http-never-import-it.md": "7d421a43069cbb3a669a2a27b9c269a13ed60b723766a9667080f1e83a7d3f6d",
+        "src/content/packages/curator/docs/adr/0002-under-18-exposure-is-a-hard-exclusion.md": "1fc17a187203f95951533b18d906c3fc995346f488febc3393903263d1f03e7e",
+        "src/content/packages/curator/docs/adr/0003-the-server-is-the-boundary-the-cli-is-unconstrained.md": "accdec41598d05abf2bb48dfc9bf55e1788f17fa7e6234fc7f65008da54a98d6",
+        "src/content/packages/curator/docs/adr/0004-version-the-manifest-apart-from-the-package.md": "3cab33fa115e1f5608341f2eb4a4c6c5656d22443bb57a70354343a298a8561b",
+        "src/content/packages/curator/docs/adr/0005-hold-biometric-vectors-in-memory-only.md": "c862920f370520105197bc70895962f53a07deb42ce4313e73ff68bbf7dd37e1",
+        "src/content/packages/curator/docs/adr/0006-gate-consented-face-sets-at-select-and-export.md": "ae9d68344db879d0b44abd01216e83e20dd050b62022227a1e42b3326605cd8c",
+        "src/content/packages/curator/docs/adr/0007-cap-every-cuda-arena-and-run-fixed-shape-passes.md": "ca38e36fb613bbeed1425e20073199cc78426619924e9892ce5236b9de7437ce",
+        "src/content/packages/curator/docs/adr/0008-keep-speech-a-separate-modality.md": "989adec76388344980d660edc97fc236ada19f66b34da6cc3494930e3dd53bd1",
+        "src/content/packages/curator/docs/adr/0009-bind-a-consented-voice-by-reference-distance.md": "a6e990073799d5e480758e6876c698ea85e868bdce005014713baea9c1740529",
+        "src/content/packages/curator/docs/adr/0010-select-and-export-share-one-plan.md": "72398724db898a94f709678c02573871255c454b59b200bb8e9eec1cf756ff44",
+        "src/content/packages/curator/docs/adr/0011-take-body-pose-from-argus-puppet-over-http.md": "f247967a5336690e193e96df6a4a8b6243d934195abe578a886d6c9acaedbb87",
+        "src/content/packages/curator/docs/adr/0012-find-servers-through-cortex-peer-urls.md": "d370caa3a1f5b73f25da06074dea5c16b45b45089173b9e3cab71ac02ee16e0e",
+        "src/content/packages/curator/docs/adr/0013-publish-the-api-on-loopback-and-take-the-gpu-by-override.md": "bed30fe6ec9a8f43405e8ca68e6c6bdc208b02e79bbb843cd720a47e2443fd19",
+        "src/content/packages/curator/docs/adr/README.md": "c19c78ccd8e0a6be8ce0af7ab5068bccf52e0e8b05967f79e8ab4c942e25316a",
         "src/content/packages/curator/docs/cli.md": "0c44a90994dc19dba0ba66459ee53850539162cc2022b48a2834895586219211",
         "src/content/packages/curator/docs/crops.md": "cfe78d1a6d3f86d1be700b261869fa4a97bb33dd911ed499e7aff73ef8ed9d32",
         "src/content/packages/curator/docs/face-attributes.md": "ea77a57dd3c166862273fc729284215edac0aa355cda2fd384be26e2e7f2f3bc",
         "src/content/packages/curator/docs/face-sources.md": "315f8cf457a285faccdf8c4b9d0a535e0c1611cbcf39c961e816e99f7f9b5084",
         "src/content/packages/curator/docs/garments.md": "28329b9da6ebe1815ee87b14b1d7dfd984a480298dcfe02c7969f19be9763aa0",
-        "src/content/packages/curator/docs/gpu.md": "461325ee10d94014405b7d51570cad4e0ff259645f9407d4028d8a45f1f3ca45",
+        "src/content/packages/curator/docs/gpu.md": "e1c09ce4c6e2ca7f49aa62f9e281c4ebfd14565979d88b816d2281a3ce97f007",
         "src/content/packages/curator/docs/http-api.md": "0370fd1f2f0b500611255745bff25ee6acccbf9ba35ef34c7baf47530dfa604f",
         "src/content/packages/curator/docs/manifest.md": "c0346489b62e2ebb0eebd249a691ce10639a6b59710e09518acb3fb902b724ef",
         "src/content/packages/curator/docs/moderation.md": "91ff5feef378bceaf8dd979c176fca46452327aacd39e2795e422076aadf24eb",
-        "src/content/packages/curator/docs/nudity.md": "bd84f925dfe8cddaa4165fada431d01a2cdcbbe578d23eb69161497498b02595",
+        "src/content/packages/curator/docs/nudity.md": "59feb5102780fc784711ae56cec30edf0e2899ea8d3079f8c4c505eae3aae12c",
         "src/content/packages/curator/docs/policy-check.md": "60c4dbc9772de825dae042bd9fc7cfb436f4a38bfeabfb6fe8122789a4f4b6f9",
         "src/content/packages/curator/docs/prefilter.md": "a6e68ba56d96037d00fd8342986d77b969d2f83b5a0dd65efd99d4cb77e91aa3",
         "src/content/packages/curator/docs/scene-tags.md": "8fb733d4c428762f3fa0711361cbad011a1171507faf7632f1cc2b674eb384fe",
         "src/content/packages/curator/docs/scoring.md": "7bb8185d77128bbef826f1de4274e726b657b9192b575cf646ab9f6196e0d716",
         "src/content/packages/curator/docs/sidecars.md": "8409eca19e63333f822b378150e3d7f66c9b1c43e1c23c9d7b23aac3fd496d12",
         "src/content/packages/curator/docs/synthetic-face-sets.md": "e10339672e9e2aba03e0fe977196826371edb2e422d029059aec3eb3bc8d902f",
-        "src/content/packages/curator/docs/xmp.md": "943cb59854be467a3497644933ae43a3a68c50b432f226b9439d676725a8330d",
-        "src/content/packages/curator/README.md": "b9850417b897e135dcf7a708640019331ff97c4f52a2cf595fca025c93b4424f"
+        "src/content/packages/curator/docs/xmp.md": "ce452fd82a1d2827740755c4144852ed56c2f5d68ce905b5e29edd9c2dff654f",
+        "src/content/packages/curator/README.md": "d04da9706ace10c2bb32f9ad8d5e0232ab741f44305739f93838567571d9b55f"
       }
     },
     "quarry": {
       "package": "argus-quarry",
       "repo": "smk762/argus-quarry",
       "branch": "dev",
-      "commit": "2d11cc06f076faad8771ab3bfade1c20e80a6877",
-      "version": "0.5.1.dev39+g2d11cc0",
+      "commit": "ba08b28a53e3e043672f375f1d7e344f32e31ee3",
+      "version": "0.5.1.dev60+gba08b28",
       "pages": [
         {
           "file": "README.md",
@@ -257,17 +659,140 @@
       "package": "argus-forge",
       "repo": "smk762/argus-forge",
       "branch": "dev",
-      "commit": "9c59cda162846e97d461c3a295b8c1c41d515e54",
-      "version": "0.3.1.dev30+g9c59cda",
+      "commit": "038008543364c482f938538f297b85ff5475d8d3",
+      "version": "0.3.1.dev46+g0380085",
       "pages": [
         {
           "file": "README.md",
           "slug": "",
           "title": "argus-forge"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-fence-server-paths-to-the-export-root-leave-the-cli-unconstrained.md",
+          "slug": "adr/0001-fence-server-paths-to-the-export-root-leave-the-cli-unconstrained",
+          "title": "0001. Fence the server's paths to --export-root; leave the CLI unconstrained",
+          "adr": {
+            "number": 1,
+            "status": "proposed",
+            "date": "2026-07-22",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-demo-safe-mode-refuses-run-before-validating-and-fails-safe.md",
+          "slug": "adr/0002-demo-safe-mode-refuses-run-before-validating-and-fails-safe",
+          "title": "0002. Demo-safe mode refuses /run before validating, refuses a writing /config, and fails safe",
+          "adr": {
+            "number": 2,
+            "status": "proposed",
+            "date": "2026-07-20",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-give-the-trainer-an-allowlisted-env-and-never-the-suite-tokens.md",
+          "slug": "adr/0003-give-the-trainer-an-allowlisted-env-and-never-the-suite-tokens",
+          "title": "0003. Give the trainer an allowlisted env and never the suite's tokens; never give forge's container the suite file",
+          "adr": {
+            "number": 3,
+            "status": "proposed",
+            "date": "2026-11-17",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-give-kohya-one-subset-per-image-directory.md",
+          "slug": "adr/0004-give-kohya-one-subset-per-image-directory",
+          "title": "0004. Give kohya one subset per image directory",
+          "adr": {
+            "number": 4,
+            "status": "proposed",
+            "date": "2026-07-05",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-leave-an-image-uncaptioned-on-a-basename-collision.md",
+          "slug": "adr/0005-leave-an-image-uncaptioned-on-a-basename-collision",
+          "title": "0005. Leave an image uncaptioned on a basename collision",
+          "adr": {
+            "number": 5,
+            "status": "proposed",
+            "date": "2026-07-05",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-keep-runs-in-a-server-side-registry-that-survives-restarts.md",
+          "slug": "adr/0006-keep-runs-in-a-server-side-registry-that-survives-restarts",
+          "title": "0006. Keep runs in a server-side registry that outlives the connection and survives restarts",
+          "adr": {
+            "number": 6,
+            "status": "proposed",
+            "date": "2026-07-06",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-admit-one-active-run-and-make-retries-idempotent.md",
+          "slug": "adr/0007-admit-one-active-run-and-make-retries-idempotent",
+          "title": "0007. Admit one active run at a time, and make a retried POST /run idempotent",
+          "adr": {
+            "number": 7,
+            "status": "proposed",
+            "date": "2026-11-22",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0008-keep-studio-parity-through-a-committed-fixture.md",
+          "slug": "adr/0008-keep-studio-parity-through-a-committed-fixture",
+          "title": "0008. Keep heuristics and the kohya emitter in parity with argus-studio through a committed fixture",
+          "adr": {
+            "number": 8,
+            "status": "proposed",
+            "date": "2026-11-17",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0009-read-pose-dominance-from-curators-manifest-only.md",
+          "slug": "adr/0009-read-pose-dominance-from-curators-manifest-only",
+          "title": "0009. Read pose dominance from curator's manifest only; never compute pose or call argus-puppet",
+          "adr": {
+            "number": 9,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
+        "src/content/packages/forge/docs/adr/0001-fence-server-paths-to-the-export-root-leave-the-cli-unconstrained.md": "c76ba94d6e682f95facb4b9f839b26883a902afad12cae71054d74f3d9a89290",
+        "src/content/packages/forge/docs/adr/0002-demo-safe-mode-refuses-run-before-validating-and-fails-safe.md": "5b7daa6166f84fa9e9f3a01e09cf06e1f9d417781d2e84eab77554fca0e3afb6",
+        "src/content/packages/forge/docs/adr/0003-give-the-trainer-an-allowlisted-env-and-never-the-suite-tokens.md": "cf89ad5535419f6dcd130378474a7d1ce6e31c6c218b88011b988345a447bee7",
+        "src/content/packages/forge/docs/adr/0004-give-kohya-one-subset-per-image-directory.md": "af8d079b6470ccf80fc3bf2381688b030d9dc75a6269753f272191efdf400197",
+        "src/content/packages/forge/docs/adr/0005-leave-an-image-uncaptioned-on-a-basename-collision.md": "2fffbe8f8c57415efc888864437bde2d1985a95f2ca64f3df594d47cab696ff3",
+        "src/content/packages/forge/docs/adr/0006-keep-runs-in-a-server-side-registry-that-survives-restarts.md": "4fb36883411e0a1184740645c17d606c92b04b8e46fd30caa0f308604cf3a35b",
+        "src/content/packages/forge/docs/adr/0007-admit-one-active-run-and-make-retries-idempotent.md": "79d1ea100e107f7b99d18eeacdb68626ca6aeda9cc681eee5ae6da3ab51f5186",
+        "src/content/packages/forge/docs/adr/0008-keep-studio-parity-through-a-committed-fixture.md": "0b45ad60474a3b67a2c65a3109bf71e137e6f299b6d17b1cf383806781c5082f",
+        "src/content/packages/forge/docs/adr/0009-read-pose-dominance-from-curators-manifest-only.md": "15ff83d9b9137ef7111dba9c6607f4a2bd307a6941b76575d592d36f6c11818f",
+        "src/content/packages/forge/docs/adr/README.md": "f5de17d19259c313c83785caf6dc56c6a00e527ec26a77da3a0c7f2a8b645e36",
         "src/content/packages/forge/README.md": "0efa8b226d47477bad966a807ed3838b5d1820c9861a162d1dab86b6eec028fb"
       }
     },
@@ -275,26 +800,253 @@
       "package": "argus-proof",
       "repo": "smk762/argus-proof",
       "branch": "dev",
-      "commit": "152e184d8136d437c3da22638afd74624955b29d",
-      "version": "0.8.1.dev28+g152e184",
+      "commit": "a65951f85c288ce32852a3b02cd0d6764e3f67a3",
+      "version": "0.8.1.dev80+ga65951f",
       "pages": [
         {
           "file": "README.md",
           "slug": "",
           "title": "argus-proof"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-count-the-pass-rate-per-near-duplicate-group.md",
+          "slug": "adr/0001-count-the-pass-rate-per-near-duplicate-group",
+          "title": "0001. Count the pass rate per near-duplicate group, not per image",
+          "adr": {
+            "number": 1,
+            "status": "proposed",
+            "date": "2026-07-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-a-scorer-that-did-not-run-reports-none-never-zero.md",
+          "slug": "adr/0002-a-scorer-that-did-not-run-reports-none-never-zero",
+          "title": "0002. A scorer that did not run reports None, never 0.0",
+          "adr": {
+            "number": 2,
+            "status": "proposed",
+            "date": "2026-07-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-hold-identity-references-out-of-the-training-set.md",
+          "slug": "adr/0003-hold-identity-references-out-of-the-training-set",
+          "title": "0003. Hold identity references out of the training set, and refuse ones that aren't",
+          "adr": {
+            "number": 3,
+            "status": "proposed",
+            "date": "2026-07-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-pin-every-model-file-by-sha256.md",
+          "slug": "adr/0004-pin-every-model-file-by-sha256",
+          "title": "0004. Pin every model file by SHA256, never by name alone",
+          "adr": {
+            "number": 4,
+            "status": "proposed",
+            "date": "2026-07-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-version-the-wire-apart-from-the-package.md",
+          "slug": "adr/0005-version-the-wire-apart-from-the-package",
+          "title": "0005. Version the wire apart from the package, and hold the version to a recorded shape",
+          "adr": {
+            "number": 5,
+            "status": "proposed",
+            "date": "2026-07-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-archive-rejects-as-metadata-keyed-by-run-and-seed.md",
+          "slug": "adr/0006-archive-rejects-as-metadata-keyed-by-run-and-seed",
+          "title": "0006. Archive rejects as metadata keyed by (run_id, seed); never keep their images",
+          "adr": {
+            "number": 6,
+            "status": "proposed",
+            "date": "2026-07-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-refinement-never-touches-the-first-pass-or-the-verdict.md",
+          "slug": "adr/0007-refinement-never-touches-the-first-pass-or-the-verdict",
+          "title": "0007. Refinement is a separate layer over the passing subset; it never touches the first pass or the verdict",
+          "adr": {
+            "number": 7,
+            "status": "proposed",
+            "date": "2026-07-09",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0008-reach-nudenet-over-http-never-import-agpl-code.md",
+          "slug": "adr/0008-reach-nudenet-over-http-never-import-agpl-code",
+          "title": "0008. Reach NudeNet over HTTP; never import AGPL code in-process",
+          "adr": {
+            "number": 8,
+            "status": "proposed",
+            "date": "2026-10-26",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0009-set-the-safety-cutoff-conservatively-for-nudenet-640m.md",
+          "slug": "adr/0009-set-the-safety-cutoff-conservatively-for-nudenet-640m",
+          "title": "0009. Set the safety cutoff conservatively for NudeNet 640m: an exposed score of 0.2 or more is unsafe",
+          "adr": {
+            "number": 9,
+            "status": "proposed",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0010-moderation-that-fails-reads-as-unsafe.md",
+          "slug": "adr/0010-moderation-that-fails-reads-as-unsafe",
+          "title": "0010. Moderation that fails raises; it never reads as safe",
+          "adr": {
+            "number": 10,
+            "status": "proposed",
+            "date": "2026-07-18",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0011-swap-generation-backends-by-config-behind-genbackend.md",
+          "slug": "adr/0011-swap-generation-backends-by-config-behind-genbackend",
+          "title": "0011. Swap generation backends by config behind GenBackend",
+          "adr": {
+            "number": 11,
+            "status": "proposed",
+            "date": "2026-07-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0012-the-server-never-resolves-a-client-path-and-has-a-read-only-mode.md",
+          "slug": "adr/0012-the-server-never-resolves-a-client-path-and-has-a-read-only-mode",
+          "title": "0012. The server never resolves a client path, and a read-only mode refuses every write",
+          "adr": {
+            "number": 12,
+            "status": "proposed",
+            "date": "2026-07-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0013-lease-the-gpu-per-run-and-per-scoring-pass-keep-nothing-resident.md",
+          "slug": "adr/0013-lease-the-gpu-per-run-and-per-scoring-pass-keep-nothing-resident",
+          "title": "0013. Lease the GPU per run and per scoring pass; keep nothing resident",
+          "adr": {
+            "number": 13,
+            "status": "proposed",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0014-take-pose-from-argus-puppet-and-never-let-it-fail-a-run.md",
+          "slug": "adr/0014-take-pose-from-argus-puppet-and-never-let-it-fail-a-run",
+          "title": "0014. Take pose from argus-puppet over HTTP as a run-level block, and never let it fail a run",
+          "adr": {
+            "number": 14,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0015-speak-through-argus-echo-with-per-run-clones-and-pinned-weights.md",
+          "slug": "adr/0015-speak-through-argus-echo-with-per-run-clones-and-pinned-weights",
+          "title": "0015. Speak through argus-echo over HTTP, with per-run clones, pinned weights and speaker-disjoint references",
+          "adr": {
+            "number": 15,
+            "status": "proposed",
+            "date": "2026-11-22",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0016-import-heavy-optional-dependencies-lazily.md",
+          "slug": "adr/0016-import-heavy-optional-dependencies-lazily",
+          "title": "0016. Import heavy optional dependencies lazily, behind extras and is_available()",
+          "adr": {
+            "number": 16,
+            "status": "proposed",
+            "date": "2026-07-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0017-find-services-through-cortex-peer-urls.md",
+          "slug": "adr/0017-find-services-through-cortex-peer-urls",
+          "title": "0017. Find services through cortex's peer_url: proof's variable first, a malformed URL is an error",
+          "adr": {
+            "number": 17,
+            "status": "proposed",
+            "date": "2026-11-23",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
-        "src/content/packages/proof/README.md": "ce93fd075a13f3804f6df0304291b1a3a5de50731ce1439e94c073f0ea710e1f"
+        "src/content/packages/proof/docs/adr/0001-count-the-pass-rate-per-near-duplicate-group.md": "544f5c17bddf0eda8409982709f67cb6e61768a2bfb6891c6e629fe0d2114774",
+        "src/content/packages/proof/docs/adr/0002-a-scorer-that-did-not-run-reports-none-never-zero.md": "b1543f3a25c3c24d72723df4cf753ed3689941752d66be29ebcf5e84979e8212",
+        "src/content/packages/proof/docs/adr/0003-hold-identity-references-out-of-the-training-set.md": "315b68dd052b0e5a2c4d15a6ce6309ba658c7b6452eb752a787fba74947cb05d",
+        "src/content/packages/proof/docs/adr/0004-pin-every-model-file-by-sha256.md": "ef0ddae9ec6e7eb8ed9affb5b1cf3800b0dcb8f1c2356cdc85454b340bd691d8",
+        "src/content/packages/proof/docs/adr/0005-version-the-wire-apart-from-the-package.md": "f093b1979c0e4d32c3067e38c44976321f38b493efde8025c067099dd4078396",
+        "src/content/packages/proof/docs/adr/0006-archive-rejects-as-metadata-keyed-by-run-and-seed.md": "eea1534fa60c474e1301e2d9339b72c7e0710b9b6310a1c5a0f8ca3d9b4a715d",
+        "src/content/packages/proof/docs/adr/0007-refinement-never-touches-the-first-pass-or-the-verdict.md": "3eb3f1f207824270576be01a19c17248de7b0252d4dac4d502ace6c465d6a82d",
+        "src/content/packages/proof/docs/adr/0008-reach-nudenet-over-http-never-import-agpl-code.md": "5dbb6de18a56ea33264685374d88a9d7165667e6fc4d289df754cd026ea02ca4",
+        "src/content/packages/proof/docs/adr/0009-set-the-safety-cutoff-conservatively-for-nudenet-640m.md": "d11f836daa73e5254caa2a523fd8f6c4632161011bf99306a519af5b73248be2",
+        "src/content/packages/proof/docs/adr/0010-moderation-that-fails-reads-as-unsafe.md": "9f61f4fb738a97fe62e54200a807f0ed7d8a7240ad271e7e2959d9c8fd33cfd7",
+        "src/content/packages/proof/docs/adr/0011-swap-generation-backends-by-config-behind-genbackend.md": "c14b3047efc146ef278855c497f77ac40123c63840ae53ed04e12e7811f5cdd5",
+        "src/content/packages/proof/docs/adr/0012-the-server-never-resolves-a-client-path-and-has-a-read-only-mode.md": "42e6f60c878268be99156aaf2561960b62e20506245bde0c7aae0ded2865dc0d",
+        "src/content/packages/proof/docs/adr/0013-lease-the-gpu-per-run-and-per-scoring-pass-keep-nothing-resident.md": "4bd896122a57e940637c15d70fae3b6540d178a2ccd2da0d36fe9994366b4f4c",
+        "src/content/packages/proof/docs/adr/0014-take-pose-from-argus-puppet-and-never-let-it-fail-a-run.md": "d373b8002d3ac23bd832243998256c992ebe4f152e992f5d1deff758e261c2ec",
+        "src/content/packages/proof/docs/adr/0015-speak-through-argus-echo-with-per-run-clones-and-pinned-weights.md": "b7902f21a21cd4f1dd55a308c16e92c9057a126a256f60b0078c243c3fb03187",
+        "src/content/packages/proof/docs/adr/0016-import-heavy-optional-dependencies-lazily.md": "96f5c2a61e0328a10cbab6c83f561ba4261eaadf74cb419b0c989d0960bf5a34",
+        "src/content/packages/proof/docs/adr/0017-find-services-through-cortex-peer-urls.md": "efdea8e7a4d46b41b7b68232ac5dcf9237481ccfa11a1706cab404b91bc544f5",
+        "src/content/packages/proof/docs/adr/README.md": "bf19f1549ed0a07502cec519d298426a4af41a1673804fd5ac1c69a61c01c477",
+        "src/content/packages/proof/README.md": "b0a62c82be44f768a54d0b9f1e67bd388c8e41903511d3a0837e4beea9611210"
       }
     },
     "puppet": {
       "package": "argus-puppet",
       "repo": "smk762/argus-puppet",
       "branch": "dev",
-      "commit": "9843b0feb52d14e377726bdd63bfd29c804ef91d",
-      "version": "0.4.1.dev14+g9843b0f",
+      "commit": "b31e0c30a6d7cacf124ec7e1a7252fb816885005",
+      "version": "0.4.1.dev26+gb31e0c3",
       "pages": [
         {
           "file": "README.md",
@@ -340,13 +1092,175 @@
           "file": "docs/cli.md",
           "slug": "cli",
           "title": "CLI reference"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-ship-only-permissive-pinned-estimator-weights.md",
+          "slug": "adr/0001-ship-only-permissive-pinned-estimator-weights",
+          "title": "0001. Ship only permissive estimator weights, each pinned by SHA-256",
+          "adr": {
+            "number": 1,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-run-the-estimator-on-numpy-onnx-runtime-and-pillow.md",
+          "slug": "adr/0002-run-the-estimator-on-numpy-onnx-runtime-and-pillow",
+          "title": "0002. Run the estimator on numpy, ONNX Runtime and Pillow alone",
+          "adr": {
+            "number": 2,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-draw-control-images-in-the-openpose-convention-from-scratch.md",
+          "slug": "adr/0003-draw-control-images-in-the-openpose-convention-from-scratch",
+          "title": "0003. Draw control images in the OpenPose convention, written from scratch",
+          "adr": {
+            "number": 3,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-measure-sets-with-one-mirror-invariant-body-distance.md",
+          "slug": "adr/0004-measure-sets-with-one-mirror-invariant-body-distance",
+          "title": "0004. Measure sets with one mirror-invariant distance over the 17 body joints",
+          "adr": {
+            "number": 4,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-judge-adherence-as-posed-and-one-to-one.md",
+          "slug": "adr/0005-judge-adherence-as-posed-and-one-to-one",
+          "title": "0005. Judge pose adherence as posed, matching people one to one",
+          "adr": {
+            "number": 5,
+            "status": "proposed",
+            "date": "2026-11-28",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-derive-pose-labels-from-geometry-and-always-recompute.md",
+          "slug": "adr/0006-derive-pose-labels-from-geometry-and-always-recompute",
+          "title": "0006. Derive pose labels from geometry rules, and always recompute them",
+          "adr": {
+            "number": 6,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-keep-frames-failing-the-age-check-out-of-a-library.md",
+          "slug": "adr/0007-keep-frames-failing-the-age-check-out-of-a-library",
+          "title": "0007. Keep a frame that fails the age check out of a pose library, and fail closed",
+          "adr": {
+            "number": 7,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0008-bound-every-request-and-fence-the-data-root.md",
+          "slug": "adr/0008-bound-every-request-and-fence-the-data-root",
+          "title": "0008. Bound every request: body cap and deadline, set and canvas caps, a fenced data root",
+          "adr": {
+            "number": 8,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0009-report-the-real-device-and-refuse-explicit-cuda-without-a-gpu.md",
+          "slug": "adr/0009-report-the-real-device-and-refuse-explicit-cuda-without-a-gpu",
+          "title": "0009. Report the device work really runs on; refuse explicit CUDA without a GPU",
+          "adr": {
+            "number": 9,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0010-tell-a-broker-refusal-from-a-busy-gpu.md",
+          "slug": "adr/0010-tell-a-broker-refusal-from-a-busy-gpu",
+          "title": "0010. Tell a broker refusal apart from a busy GPU",
+          "adr": {
+            "number": 10,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0011-build-sessions-from-the-hashed-bytes.md",
+          "slug": "adr/0011-build-sessions-from-the-hashed-bytes",
+          "title": "0011. Build a model session from the bytes just hashed, and never trust a racy hash memo",
+          "adr": {
+            "number": 11,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0012-grow-the-wire-contract-by-additive-minors.md",
+          "slug": "adr/0012-grow-the-wire-contract-by-additive-minors",
+          "title": "0012. Grow the wire contract by additive minors, checked in as a schema",
+          "adr": {
+            "number": 12,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
+        "src/content/packages/puppet/docs/adr/0001-ship-only-permissive-pinned-estimator-weights.md": "e3fb71605882f0756aa0ddd37b19ae68c4d076464c8005a41e9251604e83c5ee",
+        "src/content/packages/puppet/docs/adr/0002-run-the-estimator-on-numpy-onnx-runtime-and-pillow.md": "042b7917acf9bf797493d437c72b7340e98325a25851b9b5576a0c0a027dbe70",
+        "src/content/packages/puppet/docs/adr/0003-draw-control-images-in-the-openpose-convention-from-scratch.md": "17c19df23257a1f2c2d1e27f829472f2fb718cb458ade78360d75fef97d9e9ac",
+        "src/content/packages/puppet/docs/adr/0004-measure-sets-with-one-mirror-invariant-body-distance.md": "101efb4bc250ebdbce7830155544dbaa4771aaf6464a74645b3d891cac961100",
+        "src/content/packages/puppet/docs/adr/0005-judge-adherence-as-posed-and-one-to-one.md": "2c23e330d9a7443bd9e92a24cbae90596c7ad8f1cab0ecc52df968d7b1209ef0",
+        "src/content/packages/puppet/docs/adr/0006-derive-pose-labels-from-geometry-and-always-recompute.md": "0013b5df1a5143a2d287aad1fed1e903ca5c60534cc6bb0fcb7db1f97ee8d1d9",
+        "src/content/packages/puppet/docs/adr/0007-keep-frames-failing-the-age-check-out-of-a-library.md": "80a8d182a9c1552246886bd75427baa8bb3b39e5dc472347add0122edefd90f1",
+        "src/content/packages/puppet/docs/adr/0008-bound-every-request-and-fence-the-data-root.md": "a08bb1cdc309f2d3536663e208ecaf3bc2054afa1499a895bc598064a86ff909",
+        "src/content/packages/puppet/docs/adr/0009-report-the-real-device-and-refuse-explicit-cuda-without-a-gpu.md": "20261242b68bea5eabb5c96b8516d2d55ca81cc3743d861f745b4383ff67c9cd",
+        "src/content/packages/puppet/docs/adr/0010-tell-a-broker-refusal-from-a-busy-gpu.md": "04121e37ebb90caf2df58b8c99e7637f11ba879513218c9007649e9c067b2d04",
+        "src/content/packages/puppet/docs/adr/0011-build-sessions-from-the-hashed-bytes.md": "4b77b3680f943389a18fa5192e0203ac37bc5d5d3a79521ed5e31c0c74c50b53",
+        "src/content/packages/puppet/docs/adr/0012-grow-the-wire-contract-by-additive-minors.md": "7a3120a13b71e6d1819b4dc84510ec0723130c69d428c64264a4be20112e0a5c",
+        "src/content/packages/puppet/docs/adr/README.md": "d2ec8c517747be32f1564849a1bf88d614e1aca87ae260ad19f232dd0196885a",
         "src/content/packages/puppet/docs/cli.md": "26132cc9ba34d87ba34ee2d6c6ab7c22be8a0954ae952f8ce5a2a55a05ad6838",
         "src/content/packages/puppet/docs/conditioning.md": "a00c681fc00bd4a8dc0f32fe791bae4a7cb2cfb88d5ff41b6eab103436b77889",
-        "src/content/packages/puppet/docs/deploy.md": "01bc1db935aeef05e97e0f761d9fb79eb1fe242cd12e647355dd6b34f33f4972",
+        "src/content/packages/puppet/docs/deploy.md": "dd664c2de0209bd24269d89704533caf4571b191767faebe1ce7c087c2d63bbb",
         "src/content/packages/puppet/docs/index.md": "11e0728fbc70f0d50aa8b437fb9a0952653f728449bc3bd65fa3b51e340ea97e",
         "src/content/packages/puppet/docs/metrics.md": "db85334271259f23eee9317ea4f0e983e03c02aacb273b3175281e1baee0821e",
         "src/content/packages/puppet/docs/models.md": "889ca89e057431ca91df98359bb4cc1bb7ebc8e64d111db352257f4977962f49",
@@ -359,8 +1273,8 @@
       "package": "argus-atlas",
       "repo": "smk762/argus-atlas",
       "branch": "dev",
-      "commit": "b7aff33b15e67ab3faf7a38ecc4f0b016e421bee",
-      "version": "0.5.0rc2.dev16+gb7aff33",
+      "commit": "8e45f318dd3ec52d6f887aac70339934c44241d3",
+      "version": "0.5.0rc2.dev41+g8e45f31",
       "pages": [
         {
           "file": "README.md",
@@ -412,23 +1326,30 @@
         "public/package-docs/atlas/docs/img/garda-1-styles.jpg": "ef0ea3f2293bd4803e1091962323124eab5f703d7cc0ec469f7520900ef73fda",
         "public/package-docs/atlas/docs/img/garda-1-themes.jpg": "a096ee459f9650d92c9deb9f91f12a082962bbd4d8d3d71c933ed2c9556fc80a",
         "public/package-docs/atlas/docs/img/garda-2-composite.jpg": "4cb7584c602793756b2aca9653e15a413852d4d44560cc12e0addc5bf9f84342",
-        "public/package-docs/atlas/docs/img/hero-cook-strait.jpg": "b86524bf6946bc4f5297c0d375528e24bf100890e552ef4829fcf97fb6e4705a",
+        "public/package-docs/atlas/docs/img/wellington-antique.jpg": "716dd2bf1a37ef5c96c1fe980bc41c37b1b577b525df13f0fe3aa5565a86106a",
+        "public/package-docs/atlas/docs/img/wellington-cyberpunk.jpg": "165ee602dcaa7374dc800505785e8c827db63bf24462b8f43a83ab9429c47d8e",
+        "public/package-docs/atlas/docs/img/wellington-hillshade.jpg": "a17d0d34e0d0f65a525f77c6d656f65104cc8f4c3e58b39520c9762280d36036",
+        "public/package-docs/atlas/docs/img/wellington-imhof.jpg": "746e4cbcdfb53c85da256f722ffc1f31173372cb06af05dc23795ab79a8d232e",
+        "public/package-docs/atlas/docs/img/wellington-minecraft.jpg": "b47828e02a10f7bc95815bb2cf49f1217fd45c69048dbc92be202ec317ec4739",
+        "public/package-docs/atlas/docs/img/wellington-pixel.jpg": "b6f5eadf352ade43a82daee88206fcfd34a4cc0ca2ed5d246776360b4bc06f89",
+        "public/package-docs/atlas/docs/img/wellington-tolkien.jpg": "c614bade0eabfecabbee826ad51875aecb6ac62a61c48a7a61a8437e3ffbe3b3",
+        "public/package-docs/atlas/docs/img/wellington-watercolor.jpg": "8cbae0b0bb98663514efe3437fa57c6f193bc4023f60228beca43a9fef6a6ac1",
         "src/content/packages/atlas/docs/alignment-gate.md": "cbdf64370d5377499130d7f70fc34a55c87caa0973bff03755baff6a45815aed",
         "src/content/packages/atlas/docs/chunks-and-mosaic.md": "3707bfa0f1f07d7be1ed3645cfff1375a170b1089d8b8312f35e6749d19f78ee",
         "src/content/packages/atlas/docs/cli.md": "feca138cd61ae8b97c1c9db5bda1ef2b05db63ef41e6e64a5337108d8e590457",
         "src/content/packages/atlas/docs/data-sources.md": "ca2f1d1003638b5a00ecfb57a2a312fbc45b35965d9dc4fc07acd5add28da01b",
         "src/content/packages/atlas/docs/relief.md": "1a6483ccc14298e8398453250120158ecc9893c0c83858804029ec8a1eb467fd",
-        "src/content/packages/atlas/docs/styles.md": "d39f96734bd70d51361c181455b90f6649ab4f52428cc5549c1c8c53936419ca",
+        "src/content/packages/atlas/docs/styles.md": "15e5897b321767ffd7f5276adb7a8898681733941da07fdcea1a7077ef48d30c",
         "src/content/packages/atlas/docs/your-first-bake.md": "19c436427f0554ec27b6bcec0dde6da8dd91f2b2b58a7fe7242f82cd5658af79",
-        "src/content/packages/atlas/README.md": "1e153f64a7d3b087ab61fa89b180dcb6d204fde82d16de09bcb8fbd9a02d8350"
+        "src/content/packages/atlas/README.md": "29b37ff5c930ec19c3b478f4322200146e2a7471d3749069bf3f8049d97fa60b"
       }
     },
     "darkroom": {
       "package": "argus-darkroom",
       "repo": "smk762/argus-darkroom",
       "branch": "dev",
-      "commit": "5ad28d2bdc8e7d4e131d23504a071286bf152e92",
-      "version": "0.3.1.dev28+g5ad28d2",
+      "commit": "d05769937a27cedab0c0b7165118f9c25ce99733",
+      "version": "0.3.1.dev40+gd057699",
       "pages": [
         {
           "file": "README.md",
@@ -451,8 +1372,8 @@
       "package": "argus-mint",
       "repo": "smk762/argus-mint",
       "branch": "dev",
-      "commit": "7a9ae180ebb50f0fe4118dcf82e004d3328e4eeb",
-      "version": "0.3.2.dev13+g7a9ae18",
+      "commit": "21f0f56a2e391a58c64cdb99dff833c7cedb7310",
+      "version": "0.3.2.dev41+g21f0f56",
       "pages": [
         {
           "file": "README.md",
@@ -493,26 +1414,214 @@
           "file": "docs/cli.md",
           "slug": "cli",
           "title": "CLI reference"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-render-only-from-a-template-and-fixed-list-variables.md",
+          "slug": "adr/0001-render-only-from-a-template-and-fixed-list-variables",
+          "title": "0001. Render only from a template id and variables picked from its fixed lists",
+          "adr": {
+            "number": 1,
+            "status": "proposed",
+            "date": "2026-11-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-only-approved-catalogue-files-make-cards.md",
+          "slug": "adr/0002-only-approved-catalogue-files-make-cards",
+          "title": "0002. Only approved templates, frames and bio templates make cards",
+          "adr": {
+            "number": 2,
+            "status": "proposed",
+            "date": "2026-11-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-retry-safety-rejections-with-new-seeds-never-loosen.md",
+          "slug": "adr/0003-retry-safety-rejections-with-new-seeds-never-loosen",
+          "title": "0003. Retry a safety rejection with a new deterministic seed; never loosen the prompt or the check",
+          "adr": {
+            "number": 3,
+            "status": "proposed",
+            "date": "2026-11-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-tokens-carry-no-power-and-nothing-pays-out.md",
+          "slug": "adr/0004-tokens-carry-no-power-and-nothing-pays-out",
+          "title": "0004. Tokens carry no power, and nothing pays out",
+          "adr": {
+            "number": 4,
+            "status": "proposed",
+            "date": "2026-11-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-consumers-deterministic-code-never-reads-the-chain.md",
+          "slug": "adr/0005-consumers-deterministic-code-never-reads-the-chain",
+          "title": "0005. A consumer's deterministic code never reads the chain; the indexer copies chain state into its database",
+          "adr": {
+            "number": 5,
+            "status": "proposed",
+            "date": "2026-11-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-hash-canonical-metadata-image-and-provenance-only.md",
+          "slug": "adr/0006-hash-canonical-metadata-image-and-provenance-only",
+          "title": "0006. Hash canonical metadata over image and provenance only, and leave unset fields out",
+          "adr": {
+            "number": 6,
+            "status": "proposed",
+            "date": "2026-11-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-leave-status-out-of-the-template-hash.md",
+          "slug": "adr/0007-leave-status-out-of-the-template-hash",
+          "title": "0007. Leave status out of the template hash, and keep the approval in it",
+          "adr": {
+            "number": 7,
+            "status": "proposed",
+            "date": "2026-11-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0008-sha256-commitments-and-openzeppelin-merkle-leaves.md",
+          "slug": "adr/0008-sha256-commitments-and-openzeppelin-merkle-leaves",
+          "title": "0008. Use sha256 for Ledger commitments and OpenZeppelin StandardMerkleTree leaves for anchors",
+          "adr": {
+            "number": 8,
+            "status": "proposed",
+            "date": "2026-11-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0009-name-the-contracts-card-and-deed-with-no-game-words.md",
+          "slug": "adr/0009-name-the-contracts-card-and-deed-with-no-game-words",
+          "title": "0009. Name the contracts Card, Deed and Ledger, with no game words",
+          "adr": {
+            "number": 9,
+            "status": "proposed",
+            "date": "2026-11-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0010-target-base-with-keyless-json-rpc.md",
+          "slug": "adr/0010-target-base-with-keyless-json-rpc",
+          "title": "0010. Target Base, reached over plain JSON-RPC with no explorer key",
+          "adr": {
+            "number": 10,
+            "status": "proposed",
+            "date": "2026-11-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0011-pin-openzeppelin-5-4-0-and-cancun-together.md",
+          "slug": "adr/0011-pin-openzeppelin-5-4-0-and-cancun-together",
+          "title": "0011. Pin OpenZeppelin Contracts at v5.4.0 and evm_version = \"cancun\", and move them together",
+          "adr": {
+            "number": 11,
+            "status": "proposed",
+            "date": "2026-11-08",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0012-moderator-and-owner-approve-the-exact-image-before-publish.md",
+          "slug": "adr/0012-moderator-and-owner-approve-the-exact-image-before-publish",
+          "title": "0012. The moderator and the owner each approve the exact image before anything is pinned or signed",
+          "adr": {
+            "number": 12,
+            "status": "proposed",
+            "date": "2026-11-09",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0013-teasers-are-a-second-draft-kind-posting-and-minting-optional.md",
+          "slug": "adr/0013-teasers-are-a-second-draft-kind-posting-and-minting-optional",
+          "title": "0013. Teasers are a second kind of draft, and posting and minting are each optional after review",
+          "adr": {
+            "number": 13,
+            "status": "proposed",
+            "date": "2026-11-18",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0014-identity-references-need-cleared-provenance-and-consent.md",
+          "slug": "adr/0014-identity-references-need-cleared-provenance-and-consent",
+          "title": "0014. An identity's references need cleared provenance, and a real person needs a consent record",
+          "adr": {
+            "number": 14,
+            "status": "proposed",
+            "date": "2026-11-18",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
+        "src/content/packages/mint/docs/adr/0001-render-only-from-a-template-and-fixed-list-variables.md": "63fc61dc0826252c9407183a32bd62ef252b23f1507a2310b602b216d4c00dba",
+        "src/content/packages/mint/docs/adr/0002-only-approved-catalogue-files-make-cards.md": "7458a8534e8fadd8aa78672f05f87591b3d830a4b8fd01f599603d35da60e79d",
+        "src/content/packages/mint/docs/adr/0003-retry-safety-rejections-with-new-seeds-never-loosen.md": "e92495112e4fc8054d18bd04158cf0c8eeb6cc2512350afaa0e7561fe315ac76",
+        "src/content/packages/mint/docs/adr/0004-tokens-carry-no-power-and-nothing-pays-out.md": "a1ebb4770b4bc0bb62b3412c453af7de650e97efecd7e9b25c470656bf852a10",
+        "src/content/packages/mint/docs/adr/0005-consumers-deterministic-code-never-reads-the-chain.md": "5602ca4e691582ecb1ced1627509979ce442b751ef6573b6ecc34eddd404cc51",
+        "src/content/packages/mint/docs/adr/0006-hash-canonical-metadata-image-and-provenance-only.md": "ca1bb8264981dea5653eb1b0a41e6c9c980cc68bd1a44f4bf8e91547baba4f08",
+        "src/content/packages/mint/docs/adr/0007-leave-status-out-of-the-template-hash.md": "f101b3d67b5df71fc56bcbe392343d77b567dac5411f9b7537f839a74ff0f6e1",
+        "src/content/packages/mint/docs/adr/0008-sha256-commitments-and-openzeppelin-merkle-leaves.md": "2bd24bf089b58e79c78c8b795e13f4698ac1663c1ab4f4d3930949bb37b2f510",
+        "src/content/packages/mint/docs/adr/0009-name-the-contracts-card-and-deed-with-no-game-words.md": "15b963a5edaa9fe261171c919db6c8b3366cec8dc6f394c13ce676b02c751b62",
+        "src/content/packages/mint/docs/adr/0010-target-base-with-keyless-json-rpc.md": "ec9781c277007f5c7f3f43a72800538dc01e73c0d070420141bf8bbded5d9ab2",
+        "src/content/packages/mint/docs/adr/0011-pin-openzeppelin-5-4-0-and-cancun-together.md": "a9ea70220300edc791b342870b1080e185d89f06ec53fad9ad7c2e07280017cd",
+        "src/content/packages/mint/docs/adr/0012-moderator-and-owner-approve-the-exact-image-before-publish.md": "5ad6d512e55381f44928ee4f60403cb6ea7dd47358c6b2598bc128fb90466050",
+        "src/content/packages/mint/docs/adr/0013-teasers-are-a-second-draft-kind-posting-and-minting-optional.md": "30af389750e6be1d25225b78f8f968d112d897532f9508b4f362dec2cdb0e447",
+        "src/content/packages/mint/docs/adr/0014-identity-references-need-cleared-provenance-and-consent.md": "797914c9ae17abf526d6be2c118ab02c2403f937981dfdd2d0b3f5b77d7071d7",
+        "src/content/packages/mint/docs/adr/README.md": "5977f7d958b484567198a2cfba56e50966dfd067945c4e4e79998148f56fb8ce",
         "src/content/packages/mint/docs/api.md": "4b15b8c86b1cc9bef5a677d94bb6f3d2b540b765cada527671b18cbf367c1b0b",
         "src/content/packages/mint/docs/catalogue.md": "823c3b7d64cfad76dd2c7957bf8549797ef9f8110f3601ad121c3224dc461678",
-        "src/content/packages/mint/docs/cli.md": "01ec3c36e3d79505f316b08b773f74ac4c3daebee93d13a36ba0606a30b44a3f",
+        "src/content/packages/mint/docs/cli.md": "2d0ef52353e48b79a6216f9664b4f4c75e8db8ea43b03f85816621b016535f76",
         "src/content/packages/mint/docs/customise.md": "c6dd23ff5905dd9918c89d9566e1f47b5457541ef2a6adf8d717ab4f9fd4b029",
-        "src/content/packages/mint/docs/deploy.md": "d14eff5259b7044b248ac4edeeb000652436b69b92585b0aa58e239d842c93b8",
+        "src/content/packages/mint/docs/deploy.md": "4ec4b246de355dd1712ce7963dd8d279c7e750b4ac877fb10b9ea8dc4409ad52",
         "src/content/packages/mint/docs/drafts.md": "660ab17f48bac28345d7e8e8e2b3dc243e4980add1610332c7ddad7813e7dbf4",
         "src/content/packages/mint/docs/review.md": "372a6a600f428730990991bf0aadbdc7bad2bec713294786e05e091ef8268bc4",
-        "src/content/packages/mint/README.md": "23c97818b7c0683731399cc6cbc3b8cb23a3a8f3d97043db052bcbe281fa04dd"
+        "src/content/packages/mint/README.md": "01cb6677991faadcc99caca40857550e58dbdd70372d7684b1ca54d8536c7f8a"
       }
     },
     "survey": {
       "package": "argus-survey",
       "repo": "smk762/argus-survey",
       "branch": "dev",
-      "commit": "737ae34d7cdd100436a790a1486d4f8b9b98b3bb",
-      "version": "0.2.1.dev14+g737ae34",
+      "commit": "8897b4c808922b16c8024364e79e87ffad4a4255",
+      "version": "0.2.1.dev38+g8897b4c",
       "pages": [
         {
           "file": "README.md",
@@ -590,8 +1699,8 @@
       "package": "argus-mask",
       "repo": "smk762/argus-mask",
       "branch": "dev",
-      "commit": "6427653cf425268dd548b82c53bd28a5e0bd5a67",
-      "version": "0.4.1.dev25+g6427653",
+      "commit": "cc4c16566b502a6865bead867f0be96ea68babce",
+      "version": "0.4.1.dev83+gcc4c165",
       "pages": [
         {
           "file": "README.md",
@@ -637,12 +1746,148 @@
           "file": "docs/backgrounds.md",
           "slug": "backgrounds",
           "title": "Backgrounds"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-never-fall-back-from-a2f-to-energy.md",
+          "slug": "adr/0001-never-fall-back-from-a2f-to-energy",
+          "title": "0001. Never fall back from the a2f driver to energy: refuse the source with the reason",
+          "adr": {
+            "number": 1,
+            "status": "proposed",
+            "date": "2026-11-09",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-a-take-is-a-pure-function-of-audio-driver-and-seed.md",
+          "slug": "adr/0002-a-take-is-a-pure-function-of-audio-driver-and-seed",
+          "title": "0002. A take is a pure function of its audio, driver and seed: the engine reads no clock and no unseeded random",
+          "adr": {
+            "number": 2,
+            "status": "proposed",
+            "date": "2026-11-09",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-no-auth-reaching-the-port-is-access-guard-origins.md",
+          "slug": "adr/0003-no-auth-reaching-the-port-is-access-guard-origins",
+          "title": "0003. No authentication: reaching the port is access, so every write and every socket refuses another site",
+          "adr": {
+            "number": 3,
+            "status": "proposed",
+            "date": "2026-11-09",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-the-viewer-is-static-with-libraries-vendored-unchanged.md",
+          "slug": "adr/0004-the-viewer-is-static-with-libraries-vendored-unchanged",
+          "title": "0004. The viewer is static ES modules with no build step; its libraries are vendored unchanged, with their licences",
+          "adr": {
+            "number": 4,
+            "status": "proposed",
+            "date": "2026-11-09",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-two-tiers-of-faces-personal-and-cleared.md",
+          "slug": "adr/0005-two-tiers-of-faces-personal-and-cleared",
+          "title": "0005. Every face carries provenance, in two tiers: personal is served but never cleared; only cleared faces are shown or shipped",
+          "adr": {
+            "number": 5,
+            "status": "proposed",
+            "date": "2026-11-10",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-provenance-refuses-unknown-fields-and-recomputes-cleared.md",
+          "slug": "adr/0006-provenance-refuses-unknown-fields-and-recomputes-cleared",
+          "title": "0006. A provenance record refuses unknown fields and a blank source, and cleared is recomputed, never believed",
+          "adr": {
+            "number": 6,
+            "status": "proposed",
+            "date": "2026-11-12",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-a-consented-likeness-is-used-only-while-its-record-covers-it.md",
+          "slug": "adr/0007-a-consented-likeness-is-used-only-while-its-record-covers-it",
+          "title": "0007. A consented face or voice is used only while its consent record covers it now, for this use; revoking always stops it",
+          "adr": {
+            "number": 7,
+            "status": "proposed",
+            "date": "2026-11-10",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0008-hold-the-a2f-live-lease-in-the-background-from-the-broker-alone.md",
+          "slug": "adr/0008-hold-the-a2f-live-lease-in-the-background-from-the-broker-alone",
+          "title": "0008. Lease the GPU work mask asks of others; a live Audio2Face stream holds its lease in the background, from the broker alone",
+          "adr": {
+            "number": 8,
+            "status": "proposed",
+            "date": "2026-11-15",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0009-make-splat-heads-only-through-lams-checked-pipeline.md",
+          "slug": "adr/0009-make-splat-heads-only-through-lams-checked-pipeline",
+          "title": "0009. Make splat heads only through lam/'s checked pipeline, with no research-only part and no copied LAM or VHAP code",
+          "adr": {
+            "number": 9,
+            "status": "proposed",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0010-a-guided-heads-build-record-derives-every-status.md",
+          "slug": "adr/0010-a-guided-heads-build-record-derives-every-status",
+          "title": "0010. A guided head's build record derives every step's status, and only an advisory can be overruled",
+          "adr": {
+            "number": 10,
+            "status": "proposed",
+            "date": "2026-11-22",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
         "public/package-docs/mask/docs/media/mesh-stock-01-highland-forest.jpg": "2b521d23e596ab24a36ee0436fc77bcc365a0354e62c57d8dd9f977dfe807ff6",
         "public/package-docs/mask/docs/media/mesh-stock-02-bunker.jpg": "e22a481e949ad5464b1398b62c500c225533a4769a0bf85e86c8a14f3cb4fb85",
+        "src/content/packages/mask/docs/adr/0001-never-fall-back-from-a2f-to-energy.md": "d38ad112e8edccce8cb4b671aaad12764ed507ee877437939db415cbf3448f07",
+        "src/content/packages/mask/docs/adr/0002-a-take-is-a-pure-function-of-audio-driver-and-seed.md": "20bc45d0a40e1cc506148214b2307a7e302def3f7e273b43eaf694e5556f5222",
+        "src/content/packages/mask/docs/adr/0003-no-auth-reaching-the-port-is-access-guard-origins.md": "de170bf3e342814885bd4e5c9b28f3d621e8b9376ab4969d814172792be7367e",
+        "src/content/packages/mask/docs/adr/0004-the-viewer-is-static-with-libraries-vendored-unchanged.md": "33f4a93af0a986cb6b9a624d6def2e610d458b3c45e369a9665e1cfedb855729",
+        "src/content/packages/mask/docs/adr/0005-two-tiers-of-faces-personal-and-cleared.md": "4591bd2ae81f1b6b6d38748c9a33a7e32584ad18336d1495ed9a93aa65fe9ec5",
+        "src/content/packages/mask/docs/adr/0006-provenance-refuses-unknown-fields-and-recomputes-cleared.md": "ba5ceadb40d7a2faa859402d024b2d4ffad9f81897dc87befcc0f14dad1fbe7b",
+        "src/content/packages/mask/docs/adr/0007-a-consented-likeness-is-used-only-while-its-record-covers-it.md": "14cb692a6e80635e705f2f5412bb7b9981d7f3ea5b37684930da7e691653340a",
+        "src/content/packages/mask/docs/adr/0008-hold-the-a2f-live-lease-in-the-background-from-the-broker-alone.md": "1e08e83d6dba66cfb0c16a3e18064402aa4ba57a4659d221eff5ef679483383f",
+        "src/content/packages/mask/docs/adr/0009-make-splat-heads-only-through-lams-checked-pipeline.md": "e37a9641b25ba63763716310ec28f1d0f97a987af1c3184b704e43026229d31f",
+        "src/content/packages/mask/docs/adr/0010-a-guided-heads-build-record-derives-every-status.md": "6c6ef21e321dfc87bbf80573830cb166ff39588a5aaaab1b2fa5b011a7726c56",
+        "src/content/packages/mask/docs/adr/README.md": "fc3caec49c97ecc9687df6163ad52cc09623dc61f889a5fa583f1b0a416e11b5",
         "src/content/packages/mask/docs/backgrounds.md": "96e7bfc24f479d145dcfc9605e27221984bbf5ab73c1d5f841f8fd45d5afbfbf",
         "src/content/packages/mask/docs/consent.md": "04077b4a059e5dc7d6b226248f24bfad6fb21acd68eb28cc1d8a869adcec6af7",
         "src/content/packages/mask/docs/consented-faces.md": "42662ee980ef151ae67e1e00daaa6eb3306930a682d655adbe1a589bd1529640",
@@ -650,7 +1895,7 @@
         "src/content/packages/mask/docs/splat-heads.md": "8bd65f1847a9cc687d0347e0f7eaf1797028693df6e97aad360be25afc61d148",
         "src/content/packages/mask/docs/synthetic-faces.md": "9137dbbd4683ff764f8e3d19f4aeab80206d9d92e6e3d7c5c8763cf07ecb14c1",
         "src/content/packages/mask/docs/voices.md": "89d3ffe9fde0d791c8f6d41ba9067b27aeb7347c68dc65fcead7a37e63f1d9b3",
-        "src/content/packages/mask/README.md": "cf8e4033442fc0c498750f7ad6eb1673bdc8a5dcc0d29c2774d8d945e6b1c810",
+        "src/content/packages/mask/README.md": "8cf265aed7ce1bafa2c5b2262d2d2d1547c1cf07eda7424bea7ab4efeccac04a",
         "src/content/packages/mask/spec.md": "8bd08276bd452fb54685978b7662af3084167f90fea15e444e955db3e66d03bf"
       }
     },
@@ -658,8 +1903,8 @@
       "package": "argus-scout",
       "repo": "smk762/argus-scout",
       "branch": "dev",
-      "commit": "a15be452e57cd832875212fe505391b6727f0f2f",
-      "version": "0.2.1.dev2+ga15be45",
+      "commit": "348a48f2cf1afe20c1d968373c2bc9d3eac5e540",
+      "version": "0.2.1.dev51+g348a48f",
       "pages": [
         {
           "file": "README.md",
@@ -705,18 +1950,245 @@
           "file": "docs/cli.md",
           "slug": "cli",
           "title": "CLI reference"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-scout-is-advisory-only.md",
+          "slug": "adr/0001-scout-is-advisory-only",
+          "title": "0001. Scout is advisory: it proposes, a person acts",
+          "adr": {
+            "number": 1,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-standing-approvals-approve-only-and-yield-to-guardrails.md",
+          "slug": "adr/0002-standing-approvals-approve-only-and-yield-to-guardrails",
+          "title": "0002. Standing approvals approve only, and never past a guardrail",
+          "adr": {
+            "number": 2,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-prometheus-is-the-only-telemetry-source.md",
+          "slug": "adr/0003-prometheus-is-the-only-telemetry-source",
+          "title": "0003. Prometheus is the only telemetry scout reads; it never contacts the hosts it reports on",
+          "adr": {
+            "number": 3,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-unknown-is-never-all-clear.md",
+          "slug": "adr/0004-unknown-is-never-all-clear",
+          "title": "0004. Unknown is never all clear",
+          "adr": {
+            "number": 4,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-signal-rules-are-declarative-yaml.md",
+          "slug": "adr/0005-signal-rules-are-declarative-yaml",
+          "title": "0005. Signal rules are declarative YAML, with a restricted template language",
+          "adr": {
+            "number": 5,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-model-output-is-untrusted-text.md",
+          "slug": "adr/0006-model-output-is-untrusted-text",
+          "title": "0006. Model output is untrusted text: checked before use, never acted on, and replaced by a template when it fails",
+          "adr": {
+            "number": 6,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-one-sqlite-store-with-append-only-migrations.md",
+          "slug": "adr/0007-one-sqlite-store-with-append-only-migrations",
+          "title": "0007. One SQLite store, with append-only migrations and side tables for new state",
+          "adr": {
+            "number": 7,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0008-a-decision-applies-to-the-revision-the-person-saw.md",
+          "slug": "adr/0008-a-decision-applies-to-the-revision-the-person-saw",
+          "title": "0008. A person's decision applies only to the revision they saw",
+          "adr": {
+            "number": 8,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0009-sources-and-channels-are-entry-point-plugins.md",
+          "slug": "adr/0009-sources-and-channels-are-entry-point-plugins",
+          "title": "0009. Sources and channels are entry-point plugins, and a broken one disables only itself",
+          "adr": {
+            "number": 9,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0010-speak-once-through-argus-echo.md",
+          "slug": "adr/0010-speak-once-through-argus-echo",
+          "title": "0010. Speech is synthesised once per delivery, by argus-echo, through a re-implemented contract",
+          "adr": {
+            "number": 10,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0011-a-cloned-voice-reaches-a-face-only-with-disclosure.md",
+          "slug": "adr/0011-a-cloned-voice-reaches-a-face-only-with-disclosure",
+          "title": "0011. A cloned voice reaches a face only with its disclosure label, on the operator's attestation",
+          "adr": {
+            "number": 11,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0012-suite-status-is-a-polling-source-over-prometheus.md",
+          "slug": "adr/0012-suite-status-is-a-polling-source-over-prometheus",
+          "title": "0012. Suite status is a polling source over Prometheus, and its report is a listing, not a narrative",
+          "adr": {
+            "number": 12,
+            "status": "accepted",
+            "date": "2026-11-23",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0013-daily-caps-are-charged-before-the-call-and-kept-in-the-store.md",
+          "slug": "adr/0013-daily-caps-are-charged-before-the-call-and-kept-in-the-store",
+          "title": "0013. Daily caps are checked before the call and counted in the store",
+          "adr": {
+            "number": 13,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0014-the-http-api-is-closed-by-default.md",
+          "slug": "adr/0014-the-http-api-is-closed-by-default",
+          "title": "0014. The HTTP API is closed by default: read-only, a fail-closed token, and a Host guard",
+          "adr": {
+            "number": 14,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0015-gpu-leases-only-around-scouts-own-model-call.md",
+          "slug": "adr/0015-gpu-leases-only-around-scouts-own-model-call",
+          "title": "0015. Scout leases the GPU only around its own model call, from the host-wide coordinator",
+          "adr": {
+            "number": 15,
+            "status": "accepted",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0016-flapping-signals-clear-after-answered-silence-and-cool-down.md",
+          "slug": "adr/0016-flapping-signals-clear-after-answered-silence-and-cool-down",
+          "title": "0016. A flapping signal raises one proposal per cooldown, not one per crossing",
+          "adr": {
+            "number": 16,
+            "status": "accepted",
+            "date": "2026-11-29",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0017-check-after-deploy-without-acting.md",
+          "slug": "adr/0017-check-after-deploy-without-acting",
+          "title": "0017. After a person records a deploy, scout checks whether the signal cleared, and changes nothing",
+          "adr": {
+            "number": 17,
+            "status": "proposed",
+            "date": "2026-11-29",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
-        "src/content/packages/scout/docs/api.md": "41b07b54d3f61c0b8353c74ae1d58dfb324a99bba51b301439b54aee332820f4",
+        "src/content/packages/scout/docs/adr/0001-scout-is-advisory-only.md": "a2dda03543408048ceed503dee2ec1f01ca4b7af8b382aba167bf977a8ebcf74",
+        "src/content/packages/scout/docs/adr/0002-standing-approvals-approve-only-and-yield-to-guardrails.md": "6f248fdc1594f9f6eb9b66755828cd938a1fc839ba9f44732d215243b78ddce7",
+        "src/content/packages/scout/docs/adr/0003-prometheus-is-the-only-telemetry-source.md": "2c477942e4964d47fe66a415891af53a6d3c405fc2dc26b405e2686050677e77",
+        "src/content/packages/scout/docs/adr/0004-unknown-is-never-all-clear.md": "513c849436fd40552bf835198c41a1e52f731ebccdcdd278345705ada9a16032",
+        "src/content/packages/scout/docs/adr/0005-signal-rules-are-declarative-yaml.md": "b448dd902fd41d4de19872e4f7c6fa58ef1ae21cb708440f20c41b4e4203ca00",
+        "src/content/packages/scout/docs/adr/0006-model-output-is-untrusted-text.md": "cb8e673b98d6b580b109a4c3a998354ca175e1a337d5befcb6ff34a3e9256b44",
+        "src/content/packages/scout/docs/adr/0007-one-sqlite-store-with-append-only-migrations.md": "13b7d4baca180362272c0a5a15f3b0a2438fa00ae6e965ab9336d3cf45994b15",
+        "src/content/packages/scout/docs/adr/0008-a-decision-applies-to-the-revision-the-person-saw.md": "cc5e4c12770d6db69f7d9afd7a16a31826502e0f846f2119f74137ab51fb0697",
+        "src/content/packages/scout/docs/adr/0009-sources-and-channels-are-entry-point-plugins.md": "d01e565c604b0c6ecbbff9dad23c1149d2fcc26a1333add605dfe094f139c915",
+        "src/content/packages/scout/docs/adr/0010-speak-once-through-argus-echo.md": "676876647b8a61c515196c6b0a7dcde0935e25901445754fc037dd6f56984e98",
+        "src/content/packages/scout/docs/adr/0011-a-cloned-voice-reaches-a-face-only-with-disclosure.md": "2f57c5d36b8e058141d4cb83acf0cd8ee434cf2df33d8ed29a5bb84061e36b81",
+        "src/content/packages/scout/docs/adr/0012-suite-status-is-a-polling-source-over-prometheus.md": "1f216c238e2c17767d270c146132561309f427d43f37c342d41342dbf56ca8fd",
+        "src/content/packages/scout/docs/adr/0013-daily-caps-are-charged-before-the-call-and-kept-in-the-store.md": "01940575feffa98bb3c2e0c933c5e34887ecd67c8e5b8adb97255a1197cc33fd",
+        "src/content/packages/scout/docs/adr/0014-the-http-api-is-closed-by-default.md": "ee8fcde932a8cfb1205a050a334b172e5c32aa82b597cd43e32af2fe323ee157",
+        "src/content/packages/scout/docs/adr/0015-gpu-leases-only-around-scouts-own-model-call.md": "300a4d64d74e03459b15833d24d630a63c40301143a86f79aad67d9b398599d9",
+        "src/content/packages/scout/docs/adr/0016-flapping-signals-clear-after-answered-silence-and-cool-down.md": "ca9dd067b959f2d6964c56dc194ad4ad39bf88eadc3c8b8d0c8d5a89dba89009",
+        "src/content/packages/scout/docs/adr/0017-check-after-deploy-without-acting.md": "027aded0cb0acd43144687e1342f48312bcda517c3ca6da358740c83a395a81e",
+        "src/content/packages/scout/docs/adr/README.md": "e2946a51eacec698991cfdf13808784f761879d824d1d97bf67b5b2d5d09383d",
+        "src/content/packages/scout/docs/api.md": "d1e998aeb7174f045054e00aea7b85b7789b0f158dfc7b5bb4699a2ca9f21fd8",
         "src/content/packages/scout/docs/channels.md": "b41e48d1a75812168314020fe3badd77dfa71be01839af5cdecbf573f570ffa3",
         "src/content/packages/scout/docs/cli.md": "dddc2b3d7aaf10349befdc6905b2510d42ad7beb60b47c1554e7c6a8cf265dee",
         "src/content/packages/scout/docs/config.md": "a0944f6e2d43094cc2abb1375cecceac630e5d8254653cc36696e476c4f3c9fa",
-        "src/content/packages/scout/docs/narrative.md": "dbb3281d665605f7c73e1b0a505ad12deb8bbafd4d9b59b01531f23ec0c6538d",
+        "src/content/packages/scout/docs/narrative.md": "2f491d4994a6335b711538518f059fb3dd6b55ff5c9d7b8f2c1c58f620f3875f",
         "src/content/packages/scout/docs/operations.md": "c0cf0a34b6bdf87028a706895ee93d1feed28a23c83b775b0d1bbddf7a0c6a9c",
-        "src/content/packages/scout/docs/signals.md": "87fee9c7ed6c77a291ece9b7adf3870fa86f0fcda17629650b8537726c32670d",
-        "src/content/packages/scout/docs/sources.md": "0f0454925ce49b656a026f70d95dc2dc59309e56eab75852cba29b0b3c05ff98",
+        "src/content/packages/scout/docs/signals.md": "a9b1767b6a63a8c4698a80f5f08c080835d184b1e20dcca6fe36662d2d5c94c6",
+        "src/content/packages/scout/docs/sources.md": "a1a6d269d2d5579b0f7a2a903bd35620e256e60780c7fe61469cb3791acf9970",
         "src/content/packages/scout/README.md": "5682c2c4188badd50a7e5f748c2289a23496989fb1ffb9662a81531bad93e45c"
       }
     },
@@ -724,8 +2196,8 @@
       "package": "argus-echo",
       "repo": "smk762/argus-echo",
       "branch": "dev",
-      "commit": "a618c6697212ffd781342b656e461925ed703d9b",
-      "version": "0.3.1.dev32+ga618c66",
+      "commit": "ba620283a8cc48c3f761f88826f16faaab0b7ce4",
+      "version": "0.3.1.dev86+gba62028",
       "pages": [
         {
           "file": "README.md",
@@ -771,27 +2243,124 @@
           "file": "docs/new-engine.md",
           "slug": "new-engine",
           "title": "Adding an engine"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-each-engine-is-its-own-server-environment-and-image.md",
+          "slug": "adr/0001-each-engine-is-its-own-server-environment-and-image",
+          "title": "0001. Each engine is its own server, Python environment and image; engines never import argus_echo",
+          "adr": {
+            "number": 1,
+            "status": "proposed",
+            "date": "2026-11-17",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-one-s3-bucket-per-engine.md",
+          "slug": "adr/0002-one-s3-bucket-per-engine",
+          "title": "0002. Give every engine its own S3 bucket",
+          "adr": {
+            "number": 2,
+            "status": "proposed",
+            "date": "2026-11-17",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-one-http-contract-per-capability.md",
+          "slug": "adr/0003-one-http-contract-per-capability",
+          "title": "0003. One HTTP contract per capability, advertised in /health capabilities",
+          "adr": {
+            "number": 3,
+            "status": "proposed",
+            "date": "2026-11-20",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-clone-archives-carry-safetensors-never-a-pickle.md",
+          "slug": "adr/0004-clone-archives-carry-safetensors-never-a-pickle",
+          "title": "0004. Clone archives carry prompt.safetensors; an uploaded pickle is refused unread",
+          "adr": {
+            "number": 4,
+            "status": "proposed",
+            "date": "2026-11-22",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-pin-every-image-install-to-exact-versions.md",
+          "slug": "adr/0005-pin-every-image-install-to-exact-versions",
+          "title": "0005. Pin every XTTS, Qwen and Miso image install to exact versions",
+          "adr": {
+            "number": 5,
+            "status": "proposed",
+            "date": "2026-11-22",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-xtts-v2-is-the-suites-cloning-engine.md",
+          "slug": "adr/0006-xtts-v2-is-the-suites-cloning-engine",
+          "title": "0006. XTTS-v2 is the suite's voice-cloning engine",
+          "adr": {
+            "number": 6,
+            "status": "proposed",
+            "date": "2026-11-22",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-grok-is-a-hosted-engine-behind-the-tts-contract.md",
+          "slug": "adr/0007-grok-is-a-hosted-engine-behind-the-tts-contract",
+          "title": "0007. Grok Voice is a hosted engine behind the tts contract: no GPU, iris resident or /admin/*",
+          "adr": {
+            "number": 7,
+            "status": "proposed",
+            "date": "2026-11-29",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
-        "src/content/packages/echo/docs/api.md": "9dfcd703a091b571abce15c4d507184e43666a2b40669fd3e20ba0fc46d48495",
-        "src/content/packages/echo/docs/miso-api.md": "454758e603b24682c3ae0ce99482193bceddbc99a7535ae75d19ece020913b35",
+        "src/content/packages/echo/docs/adr/0001-each-engine-is-its-own-server-environment-and-image.md": "6ad2a24e2bbf26e5921dd8c7395c9e80857e26b29ee393b048dda9eb9ab0974a",
+        "src/content/packages/echo/docs/adr/0002-one-s3-bucket-per-engine.md": "262cb12236806a45d54bcc206749cc12461c970ed19c75ebc7da4c011538b9da",
+        "src/content/packages/echo/docs/adr/0003-one-http-contract-per-capability.md": "e662ed2c7428e15d261cacbf1aa60bb912c33a7b9c4f74f27978c2bfb78650be",
+        "src/content/packages/echo/docs/adr/0004-clone-archives-carry-safetensors-never-a-pickle.md": "fbbedf931569470d8fc4e8952f75d29e44fa4d3337ee07f41d13152c6ad9b6cc",
+        "src/content/packages/echo/docs/adr/0005-pin-every-image-install-to-exact-versions.md": "1256dfa1b19b2dcc5d83c2cef49a7f7ce270460362a5e38d74ddbf3d956a920d",
+        "src/content/packages/echo/docs/adr/0006-xtts-v2-is-the-suites-cloning-engine.md": "60bfa0af2c0adcd7eed459915bdd6cb65b35402a769ea5429646d4b7ab8b6a06",
+        "src/content/packages/echo/docs/adr/0007-grok-is-a-hosted-engine-behind-the-tts-contract.md": "0aa485be3a8c5bc688218fe4952d6080330dfd9150fac16edc2f34003d7cd67d",
+        "src/content/packages/echo/docs/adr/README.md": "2756e3ea27bb2947ad9770ec563bb700e1ee0b86230f2e7d8a765e01af878f57",
+        "src/content/packages/echo/docs/api.md": "34ffaced4dfa36f7a0d9ab5086a4227cd5959b1b6d0b7fb321378a5037c96eeb",
+        "src/content/packages/echo/docs/miso-api.md": "f55764ef4bafbaa8cea3820bb377f0ef481b4e599f9619dca6109625dd101e98",
         "src/content/packages/echo/docs/miso-config.md": "db72fd59b1a60dc905f629334cfac0ac802163d7f36a1661b805ae780b39c9e9",
-        "src/content/packages/echo/docs/new-engine.md": "8a469c088d2e67fed3e3990e00df45b0dc92f2c43a34c813cd68b07ccadf18fe",
-        "src/content/packages/echo/docs/qwen.md": "ac9b662e03197be880c43d45dc9d72ff0f1639e2d2d1a812dcbdfe64a33ff200",
+        "src/content/packages/echo/docs/new-engine.md": "4fff461d3900f3456d909622fc5160a419dcd7ac4e531781362e066ddfbbdf4f",
+        "src/content/packages/echo/docs/qwen.md": "c7da4d0cf8405579420f18895a9db9825326fbcddb93088d07a6fe3e21f8b2b9",
         "src/content/packages/echo/docs/voice-cloning.md": "b8a8d8013d3624639d0dd3513ddd67626de5a8f9873fcb93b4ae22467b43b8e0",
         "src/content/packages/echo/docs/whisper.md": "bd461146ceba8433947077508da025a75196c75f0182e0c7d3b21d922659c8bd",
         "src/content/packages/echo/docs/xtts.md": "2b9cd4b44068146a6efb4db1772a427f2a04b4df3bc8efca5a20b837bcccb15e",
-        "src/content/packages/echo/README.md": "7d3d5bb9cd20c35998c7be1c6fc17e9d4f8b8490408d4952aa6bab3946c36738"
+        "src/content/packages/echo/README.md": "c0599107c2ca524c60b63aabfe99752d069611501484c7c27bb699cf6a9c08e4"
       }
     },
     "iris": {
       "package": "argus-iris",
       "repo": "smk762/argus-iris",
       "branch": "dev",
-      "commit": "44ad032113cc3da828ea1f49820dda6b65dc47a0",
-      "version": "0.2.5.dev6+g44ad032",
+      "commit": "c7b792487b2e66b305a9f8705131715a45f8cba8",
+      "version": "0.2.5.dev33+gc7b7924",
       "pages": [
         {
           "file": "README.md",
@@ -802,12 +2371,148 @@
           "file": "docs/operating.md",
           "slug": "operating",
           "title": "Operating argus-iris"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-decide-where-gpu-work-runs-never-run-it.md",
+          "slug": "adr/0001-decide-where-gpu-work-runs-never-run-it",
+          "title": "0001. Decide whether, where and after what GPU work runs; never run it",
+          "adr": {
+            "number": 1,
+            "status": "accepted",
+            "date": "2026-11-15",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-every-action-ships-report-only-first.md",
+          "slug": "adr/0002-every-action-ships-report-only-first",
+          "title": "0002. Every action iris can take ships report-only first, and is switched on per rule",
+          "adr": {
+            "number": 2,
+            "status": "accepted",
+            "date": "2026-11-15",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-busy-is-queued-never-a-4xx.md",
+          "slug": "adr/0003-busy-is-queued-never-a-4xx",
+          "title": "0003. A busy GPU is a queued lease, never a 4xx",
+          "adr": {
+            "number": 3,
+            "status": "accepted",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-the-host-decides-which-containers-iris-may-touch.md",
+          "slug": "adr/0004-the-host-decides-which-containers-iris-may-touch",
+          "title": "0004. The host decides which containers iris may touch; nothing sent to the broker widens it",
+          "adr": {
+            "number": 4,
+            "status": "accepted",
+            "date": "2026-11-15",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-confirm-an-eviction-by-nvml-not-the-services-word.md",
+          "slug": "adr/0005-confirm-an-eviction-by-nvml-not-the-services-word",
+          "title": "0005. Confirm an eviction by the GPU's free memory, not by the service's word",
+          "adr": {
+            "number": 5,
+            "status": "accepted",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-a-heartbeat-proves-liveness-not-work.md",
+          "slug": "adr/0006-a-heartbeat-proves-liveness-not-work",
+          "title": "0006. A heartbeat proves the client is alive, not that it is working: flag stalls, ask to yield, reclaim only by opt-in",
+          "adr": {
+            "number": 6,
+            "status": "accepted",
+            "date": "2026-11-18",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-judge-room-by-the-most-a-service-was-seen-to-hold.md",
+          "slug": "adr/0007-judge-room-by-the-most-a-service-was-seen-to-hold",
+          "title": "0007. Judge a service's room by the most it was seen to hold, and refuse a warm without it",
+          "adr": {
+            "number": 7,
+            "status": "accepted",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0008-place-a-registered-service-from-the-agents-inventory.md",
+          "slug": "adr/0008-place-a-registered-service-from-the-agents-inventory",
+          "title": "0008. Place a registered service from the agents' inventory, never from what the caller says",
+          "adr": {
+            "number": 8,
+            "status": "accepted",
+            "date": "2026-11-23",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0009-build-the-suites-service-directory-from-container-labels.md",
+          "slug": "adr/0009-build-the-suites-service-directory-from-container-labels",
+          "title": "0009. Build the suite's service directory from argus.peer container labels, read-only",
+          "adr": {
+            "number": 9,
+            "status": "accepted",
+            "date": "2026-11-23",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0010-deploy-through-octopus-with-a-report-only-staging-broker.md",
+          "slug": "adr/0010-deploy-through-octopus-with-a-report-only-staging-broker",
+          "title": "0010. Deploy through Octopus Deploy, staged through a report-only broker that holds no secrets",
+          "adr": {
+            "number": 10,
+            "status": "accepted",
+            "date": "2026-11-27",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
         "public/package-docs/iris/docs/demo.png": "99c8c2382a21b073d06e00de5ca93246431ab0cb1b3c8d781fb287cb02353fd7",
-        "src/content/packages/iris/docs/operating.md": "0e575506f9955f4882b8643c210ee925dcdd999aa0663433e4aec072b41a8906",
+        "src/content/packages/iris/docs/adr/0001-decide-where-gpu-work-runs-never-run-it.md": "3c4790e82e09a72d0b21b15880ba2d6c41524f038c9d34fadec4d775f003eae8",
+        "src/content/packages/iris/docs/adr/0002-every-action-ships-report-only-first.md": "29c2d8a1df73971d342183528a8e1fa2e4cf8ec47217129f39126a65ba187d13",
+        "src/content/packages/iris/docs/adr/0003-busy-is-queued-never-a-4xx.md": "6023b483f716660f833096ab6a3d668c609cfe370721d9b09e7ad15813d10258",
+        "src/content/packages/iris/docs/adr/0004-the-host-decides-which-containers-iris-may-touch.md": "6cc5f79f4f40ce8a6f42e2394300f7f5e31443c71a3750b098bccb64ed985fdc",
+        "src/content/packages/iris/docs/adr/0005-confirm-an-eviction-by-nvml-not-the-services-word.md": "a3d61ac4ce4064f334aa132cd1a83e708044a2a5095500f76d9142225426a828",
+        "src/content/packages/iris/docs/adr/0006-a-heartbeat-proves-liveness-not-work.md": "6bcc0d70910e32dc2872ac6cdea6f9c7e354b60ac99923b38744175732ffe3ae",
+        "src/content/packages/iris/docs/adr/0007-judge-room-by-the-most-a-service-was-seen-to-hold.md": "032722136d23f78977dd28cc8482707c07e68cceb63a84eeae751f9b5f8e1f73",
+        "src/content/packages/iris/docs/adr/0008-place-a-registered-service-from-the-agents-inventory.md": "d32ab89c6f5aae03f624120a56ae25e648427835895117bebe227ae3bd076655",
+        "src/content/packages/iris/docs/adr/0009-build-the-suites-service-directory-from-container-labels.md": "7fc2e6fe0a4b846bd46d87942e6338a77d99bc9a6abfbe6c88ab8bf595284164",
+        "src/content/packages/iris/docs/adr/0010-deploy-through-octopus-with-a-report-only-staging-broker.md": "9fa0d49f6add5ffc1981884b874730ae88b0457c3637c7e0ad32124cf0f6bfe6",
+        "src/content/packages/iris/docs/adr/README.md": "f8eb642dce89f36e808c0cdf05784f8bfcfcc2188378d00b80eb4061d9ffba75",
+        "src/content/packages/iris/docs/operating.md": "cb14439d45f510cebc6e8db3a5a1fa557469f728efdb91ca3064747fecbc4fbf",
         "src/content/packages/iris/README.md": "f1ba6d7a8e7f74e097e27b63cad0e01935e2bd05412934b782fca2fbb7ffa822"
       }
     },
@@ -815,8 +2520,8 @@
       "package": "argus-herald",
       "repo": "smk762/argus-herald",
       "branch": "dev",
-      "commit": "8561e77c2bce06844cf119ce823ff104699b1344",
-      "version": "0.5.1.dev11+g8561e77",
+      "commit": "59297103aee6bf85674274cf36becb12cdc1925f",
+      "version": "0.5.1.dev16+g5929710",
       "pages": [
         {
           "file": "README.md",
@@ -859,7 +2564,7 @@
         "src/content/packages/herald/docs/channels.md": "b9ad19ec79bc84008677181a091c6cba8b2e09dee04eec803c307f4c8133c203",
         "src/content/packages/herald/docs/digests.md": "3cd831dcb08aa52a4aa280b7134ad0caebbd6adb8fe29588efd60fe5d316a95a",
         "src/content/packages/herald/docs/media.md": "4937fa49f6b93e7456996202d67e78ea5798b7c92d18e87e4ef7fbfde3d07dc6",
-        "src/content/packages/herald/docs/metrics.md": "daf446817470a72ae1eecb634e3787857b8004f9fb8e911321ab1bcb8e62c841",
+        "src/content/packages/herald/docs/metrics.md": "965e6d90bd8e26ea0442413791c4f33b550e96c276ee0a658e61245c30987f8b",
         "src/content/packages/herald/docs/posts.md": "b85617231fc66dbd9ebbfce9b8bec8a75e5a8576df6e6a37c4c406c0843d5671",
         "src/content/packages/herald/docs/privacy.md": "66e5c10e9bdee8005fac979e30a0b0bf6253dfd482ea5e30d0ef0a4484b50cb2",
         "src/content/packages/herald/README.md": "964669a6873d7177155af9890550c5f0c33ade521102da963119d64693d02880"
@@ -869,26 +2574,149 @@
       "package": "argus-retina",
       "repo": "smk762/argus-retina",
       "branch": "dev",
-      "commit": "b147ac5b4e198bf8e1b60b1c3b51b7119fe18a66",
-      "version": "0.3.1.dev6+gb147ac5",
+      "commit": "058e84c3607335cc46384b0b30c14a248e0e41c3",
+      "version": "0.3.1.dev16+g058e84c",
       "pages": [
         {
           "file": "README.md",
           "slug": "",
           "title": "argus-retina"
+        },
+        {
+          "file": "docs/adr/README.md",
+          "slug": "adr",
+          "title": "Architecture decision records"
+        },
+        {
+          "file": "docs/adr/0001-one-image-per-model-behind-one-http-contract.md",
+          "slug": "adr/0001-one-image-per-model-behind-one-http-contract",
+          "title": "0001. Serve each shared detector as its own image behind one HTTP contract, and decide nothing",
+          "adr": {
+            "number": 1,
+            "status": "proposed",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0002-agpl-for-the-whole-repo-callers-stay-mit-over-http.md",
+          "slug": "adr/0002-agpl-for-the-whole-repo-callers-stay-mit-over-http",
+          "title": "0002. License the whole repo AGPL-3.0; callers stay MIT by talking HTTP, and nothing is published to import",
+          "adr": {
+            "number": 2,
+            "status": "proposed",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0003-bake-in-only-weights-we-may-redistribute-pinned-by-sha256.md",
+          "slug": "adr/0003-bake-in-only-weights-we-may-redistribute-pinned-by-sha256",
+          "title": "0003. Bake weights into an image only when they may be redistributed, and pin every file by URL and sha256",
+          "adr": {
+            "number": 3,
+            "status": "proposed",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0004-keep-fancyfeast-yolo11x-for-watermarks-mounted-at-runtime.md",
+          "slug": "adr/0004-keep-fancyfeast-yolo11x-for-watermarks-mounted-at-runtime",
+          "title": "0004. Keep fancyfeast's YOLO11x as the watermark detector, mounted at runtime",
+          "adr": {
+            "number": 4,
+            "status": "proposed",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0005-read-text-with-rapidocr-pp-ocrv6-small.md",
+          "slug": "adr/0005-read-text-with-rapidocr-pp-ocrv6-small",
+          "title": "0005. Read text with RapidOCR's PP-OCRv6 small, as a text field on /infer",
+          "adr": {
+            "number": 5,
+            "status": "proposed",
+            "date": "2026-11-16",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0006-health-answers-200-in-every-state.md",
+          "slug": "adr/0006-health-answers-200-in-every-state",
+          "title": "0006. /health answers 200 in every state; a model that isn't ready is a failed check",
+          "adr": {
+            "number": 6,
+            "status": "proposed",
+            "date": "2026-11-23",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0007-gpu-images-unload-and-wake-with-no-evict-path.md",
+          "slug": "adr/0007-gpu-images-unload-and-wake-with-no-evict-path",
+          "title": "0007. GPU images are iris residents that unload and wake, with no evict path",
+          "adr": {
+            "number": 7,
+            "status": "proposed",
+            "date": "2026-11-21",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0008-close-the-admin-routes-while-no-token-is-set.md",
+          "slug": "adr/0008-close-the-admin-routes-while-no-token-is-set",
+          "title": "0008. Close the admin routes while ARGUS_ADMIN_TOKEN is unset",
+          "adr": {
+            "number": 8,
+            "status": "proposed",
+            "date": "2026-11-28",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0009-rank-queued-infer-calls-by-priority-class.md",
+          "slug": "adr/0009-rank-queued-infer-calls-by-priority-class",
+          "title": "0009. Rank queued /infer calls by X-Argus-Priority, never pre-empting",
+          "adr": {
+            "number": 9,
+            "status": "proposed",
+            "date": "2026-12-01",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
-        "src/content/packages/retina/README.md": "16e0cce848785bc06b8f396222932b7f718fd7c2fd0df5816efa2123bf134066"
+        "src/content/packages/retina/docs/adr/0001-one-image-per-model-behind-one-http-contract.md": "8cc1bce9f6717095a14d6b2f00b0592cfd16fa7d97205a69cf8c1d6a615f0d2a",
+        "src/content/packages/retina/docs/adr/0002-agpl-for-the-whole-repo-callers-stay-mit-over-http.md": "bd05243d3b7a93d1b9ff93cdd1fd9faf1df9d129957f45fca50a5ad44521c187",
+        "src/content/packages/retina/docs/adr/0003-bake-in-only-weights-we-may-redistribute-pinned-by-sha256.md": "b21cb100c9bd3bd23ef9a04a7c34de16bcdec98280a12ad394d27f84f7059723",
+        "src/content/packages/retina/docs/adr/0004-keep-fancyfeast-yolo11x-for-watermarks-mounted-at-runtime.md": "fbd3df7ee612c0849ae17a8378b46fecc0af40856db0093fe2690b4c61000a9a",
+        "src/content/packages/retina/docs/adr/0005-read-text-with-rapidocr-pp-ocrv6-small.md": "00433e400f42c05c6e350a5e8a194f2c38faaba25ee9da11d464557f8a2bae09",
+        "src/content/packages/retina/docs/adr/0006-health-answers-200-in-every-state.md": "d63a4c9c272262480fe525bd74487753b087b047f3ccc33d8e5d39b227a1fc17",
+        "src/content/packages/retina/docs/adr/0007-gpu-images-unload-and-wake-with-no-evict-path.md": "0a6950389d433c32f4882534769b3d0587df55cba5d3c88f22b865315f047010",
+        "src/content/packages/retina/docs/adr/0008-close-the-admin-routes-while-no-token-is-set.md": "238d5fffe12c53b045266c292bb7473b4d3a7c363b2e89b9b0c7fb0ce2b8b643",
+        "src/content/packages/retina/docs/adr/0009-rank-queued-infer-calls-by-priority-class.md": "eb4142ce352e59949406d5a014f8743ea2dde0e061b094150eec6a5cda9c0740",
+        "src/content/packages/retina/docs/adr/README.md": "cbea5caa3de66a40d8e8879f19020791bd650e459bb8935d9a86226c215f16d8",
+        "src/content/packages/retina/README.md": "be5ee025c5b30bf8c2289069b7b89514e51f128d1896fe922d495a48ce58d9e8"
       }
     },
     "cortex": {
       "package": "argus-cortex",
       "repo": "smk762/argus-cortex",
       "branch": "dev",
-      "commit": "83d5cf12b67587bc37de4e577a9958a21bc585dc",
-      "version": "0.17.1.dev4+g83d5cf1",
+      "commit": "d8dbee26f7cc9d5fb45dc7c79910aaf7c5c7c0f3",
+      "version": "0.19.1.dev17+gd8dbee2",
       "pages": [
         {
           "file": "README.md",
@@ -1007,6 +2835,18 @@
             "supersedes": [],
             "supersededBy": []
           }
+        },
+        {
+          "file": "docs/adr/0010-name-service-variables-argus-service-and-declare-them.md",
+          "slug": "adr/0010-name-service-variables-argus-service-and-declare-them",
+          "title": "0010. Name a service's variables ARGUS_<SERVICE>_<NAME>, and generate .env.example from declared settings",
+          "adr": {
+            "number": 10,
+            "status": "proposed",
+            "date": "2026-12-02",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
@@ -1020,16 +2860,17 @@
         "src/content/packages/cortex/docs/adr/0007-suite-rules-catalogue-with-a-shrinking-baseline.md": "bb6edaf95064d93a50baea64c69f9f466785f30e30987983604ef87e6c3de216",
         "src/content/packages/cortex/docs/adr/0008-dragonhound-dev-is-the-only-public-copy-of-the-docs.md": "1762c8f0b310879d1a6e820e8dca76ac9471dd13c92b3179f000e2ef32a948e1",
         "src/content/packages/cortex/docs/adr/0009-containers-read-a-root-owned-group-readable-suite-file.md": "f22cb4dddd258117623925dcadc95b5a5af696575f25e6677817a396d0fe3f45",
-        "src/content/packages/cortex/docs/adr/README.md": "ff88a95775740f4a78003bf73ffe9c324ab3059855c1b3a67d1fed2938b6417e",
-        "src/content/packages/cortex/README.md": "8bb8b87ac6351547474a3a61674e08863a2f8d6d74ac69a4013339564acb71e8"
+        "src/content/packages/cortex/docs/adr/0010-name-service-variables-argus-service-and-declare-them.md": "d6e79120598195e19cd7cccaac1dd2da87fa65df06c2d6fc175196690aec8f86",
+        "src/content/packages/cortex/docs/adr/README.md": "2e1e44b749b63d77b0643b050170aa76de05c18296f0be74bec18b0f54e5199f",
+        "src/content/packages/cortex/README.md": "369a9e0c9f238d3959645a2245e34733645161ef5e13d8537ca018d57d95a7a4"
       }
     },
     "auditor": {
       "package": "ai-code-auditor",
       "repo": "smk762/ai-code-auditor",
       "branch": "dev",
-      "commit": "b226cc60cd050088942824abd37fa74efbc68aef",
-      "version": "0.2.2.dev120+gb226cc6",
+      "commit": "a3fdd50fc736db2a5e7254b23fce13ca65febbb5",
+      "version": "0.3.1.dev180+ga3fdd50",
       "pages": [
         {
           "file": "README.md",
@@ -1056,10 +2897,10 @@
       "files": {
         "public/package-docs/auditor/docs/img/module-cycles.png": "6ee45ecd22de0616635d50f874a9296bb9eed7d3652fc4af6ce7847da8da294b",
         "public/package-docs/auditor/docs/img/packs.png": "20a6b37dc89f615b6c66d6ea301dedea09ccb959724f6e73db19d6a1ef11261d",
-        "src/content/packages/auditor/docs/deployment.md": "0aa86dca2800560a5d56013df81360cfd6d0e153b70731dc875bac31f8568b0f",
+        "src/content/packages/auditor/docs/deployment.md": "2932c4b5fc42df13415ede42b70fc0f73c0222a61430780158f12b83f8fdaec6",
         "src/content/packages/auditor/docs/repair-quickstart.md": "1152e4793db6670fa30454fe14e876f5266d2dab2cf6eda28d1636486574fe12",
         "src/content/packages/auditor/docs/spec.md": "cedfd54557ff638a3db5ba2af4eff2c2cf21a439b7c05a710874c7455b5bc31c",
-        "src/content/packages/auditor/README.md": "1e1987fcd918c9660a26b61dde016784c5b8f556b4ffa790c77cb6843c9041e9"
+        "src/content/packages/auditor/README.md": "062f30abd4ca73c0eea40862f6a4ec51d0b5bdce1fc80cda02d478cef70613b9"
       }
     }
   }

@@ -53,7 +53,10 @@ flowchart LR
    review them. Units that haven't changed come from a cache.
 2. **Pack.** A finding becomes a pack: a short brief with its location, acceptance criteria and what "done" means.
    Findings are matched across runs by repo, file, type and title, so a re-found issue reopens the same pack.
-3. **Patch.** An agent fetches a bundle for its repo, claims one pack and writes a fix. [AGENTS.md](AGENTS.md) has the flow.
+3. **Patch.** An agent fetches a bundle for its repo, claims one pack and writes a fix. [AGENTS.md](AGENTS.md) has the flow,
+   and the API serves it as MCP tools too ([docs/mcp.md](docs/mcp.md)). A person can also pick packs of any kind on the
+   Work page (`/ui/work`) and copy one line for an agent. That line fetches its instructions from
+   `GET /audit/work/handoff`, the same route an agent or a loop can call itself.
    The night conductor can also open draft PRs.
 4. **Evidence.** `POST /audit/validate_patch` applies the patch to a clean copy of the base branch and runs the project's
    tests there. Failures the base already has don't count against it.
@@ -150,6 +153,13 @@ or a cloud one, which sends the scanned code to that provider and costs money. C
 into the workspace's `config/` first, then set `AI_AUDIT_LLM_PROVIDER`, `AI_AUDIT_LLM_MODEL` and the provider's API key.
 
 Patch validation, nightly timers, Docker and several repos are in [docs/deployment.md](docs/deployment.md).
+On a Postgres with pgvector, finding packs also get embeddings for "similar past findings" search (filtered by repo,
+status and time in one query, with a local embedding model): [docs/finding-embeddings.md](docs/finding-embeddings.md).
+
+To audit a repo that isn't part of your main repo set, give it an audit profile: its own repo list, mirrors, findings
+DB, reports and monthly spend cap, kept outside git and run with `ai-audit --profile <name> repo-run`. A profile
+publishes nothing, opens no PRs until its own config allows them, and shares nothing with the main set. See
+[Audit profiles](docs/deployment.md#audit-profiles).
 
 ## What data leaves the machine
 
@@ -248,9 +258,13 @@ Generated from `cli.py`; a test fails when they differ. `ai-audit <command> --he
 | Command | What it does |
 |---|---|
 | `ai-audit repo-run` | Run nightly repo audit pipeline |
+| `ai-audit profile` | Audit profiles: show the active one, or check a timer's start time |
+| `ai-audit profile show` | Validate the active profile (--profile) and print its repos, state dir, cap and autonomy |
+| `ai-audit profile schedule` | Check a daily start time (HH:MM, the timer host's local time) against the rest window, the other overnight timers and GPU lease windows; exit 1 on a conflict |
 | `ai-audit budget` | Show this budget month's Claude API spend by lane and model |
 | `ai-audit ecosystem-run` | Run ecosystem audit pipeline |
 | `ai-audit rest-run` | Night conductor rest session (scanners → Opus workers → draft PRs → status report) |
+| `ai-audit hunt-weekly` | Weekly Opus bughunt pass (conductor/weekly_hunt.py): the bughunt tool loop on the repos that changed most, in the hunter_weekly lane; findings become packs, counted new or already known |
 | `ai-audit ask` | Ask ecosystem copilot a question |
 | `ai-audit search` | Semantic search over the audit RAG collection (wiki sections, packs) via rag-chat |
 | `ai-audit qa-benchmark` | Run benchmark dataset for precision/recall |
@@ -258,14 +272,40 @@ Generated from `cli.py`; a test fails when they differ. `ai-audit <command> --he
 | `ai-audit repair` | Run agentic repair loop via rag-chat repair API |
 | `ai-audit diff-audit` | Audit only files touched by a diff |
 | `ai-audit packs` | List/search agent packs (world model + specialist coding packs) |
-| `ai-audit merge-refresh` | Lightweight merge-to-dev refresh: sync mirror → diff packs → RAG (debounced via API, or --now) |
+| `ai-audit merge-refresh` | Lightweight merge-to-dev refresh: fetch the merge (never into the mirror) → diff packs → RAG (debounced via API, or --now) |
 | `ai-audit merge-poll` | Poll GitHub API for dev tip changes across mirrors; enqueue merge-refresh for moved SHAs |
 | `ai-audit pr-intel` | Blocked-PR intel across mirrors: blockers, resolution path, spoken brief (read-only) |
 | `ai-audit pack-savings` | Estimated token savings from agent packs vs crawling, per repo (tracked over time) |
 | `ai-audit autonomy` | Trust-gated autonomy (#61): each (repo, finding class) level and why; --refresh moves them a step |
 | `ai-audit revalidate` | Re-check merged fixes resolved on a waiver or left unverified; records stronger evidence, never demotes |
+| `ai-audit prompt-gate` | Prompt promotion gate (#224): decide a model_eval --compare run again, waiving MEDIUM+ losses a reviewer accepts |
+| `ai-audit embeddings` | Finding-pack embeddings in the audit DB (pgvector, #335): set up, backfill, and find similar past findings |
+| `ai-audit embeddings init` | Create the vector extension and finding_embeddings table (idempotent; Postgres with pgvector only, a hypertable where TimescaleDB is loaded) |
+| `ai-audit embeddings status` | Rows by embedder and status, and whether the table is a hypertable |
+| `ai-audit embeddings backfill` | Embed finding packs that have no row (local Ollama under a GPU lease), refresh the status of the rest; resumable |
+| `ai-audit embeddings similar` | Earlier findings near a pack (or a text), filtered by repo, status and time in one query. Candidates only: they change no status |
+| `ai-audit embeddings pairs` | #334: sample resolved packs and queue each one's nearest later pack the current matcher misses, for hand labels at /ui/recurrence-labels |
+| `ai-audit embeddings labels` | #334 report from the hand labels: the missed-recurrence share with its interval, precision by distance, the kill-line verdict |
+| `ai-audit embeddings judge` | #336: a model judges each hand-labelled pair (same defect or not) and is scored against the labels. Paid: run --dry-run first |
+| `ai-audit embeddings recheck` | #336: a blind recheck round of the pairs where the judges and the hand label disagree, mixed with agreed controls, labelled at /ui/recurrence-labels?round=recheck into its own file |
+| `ai-audit embeddings class-review` | #360: what active packs' neighbourhoods say about the class taxonomy: suggestions, new-class, split and boundary candidates (class-free vectors; evidence only; /ui/class-review) |
+| `ai-audit embeddings area` | #336: active packs in a file where a close finding was resolved before (same file + distance, no model), and the rule's gate on the hand labels. Evidence only |
+| `ai-audit harness-change` | Harness change log (#223): what changed, the metric that judges it, and what it did |
+| `ai-audit harness-change add` | Record a change to a prompt, guard, seed, evidence rule or autonomy setting |
+| `ai-audit harness-change spend` | Add a cost paid for a change outside the spend ledger (a new line; the change's own line is never rewritten) |
+| `ai-audit harness-change observe` | Record the metric's value now (a gate metric is read from the gate) |
+| `ai-audit harness-change list` | Every change with its latest verdict |
+| `ai-audit agent-token` | Per-agent API tokens (#270): add, revoke, list (the file keeps hashes only) |
+| `ai-audit agent-token add` | Make a token for one agent; it is printed once and never stored |
+| `ai-audit agent-token revoke` | Refuse a token from the next request on |
+| `ai-audit agent-token list` | Every token: agent, scope, dates and a hash prefix |
 | `ai-audit test-env` | Can validate_patch run each project's tests? Collects tests in the validator's own envs, per repo (no tests run); reports missing test deps |
 | `ai-audit structure` | Module cycles and private imports inside each repo's dev (report-only, no LLM) |
+| `ai-audit stranded` | Agent work outside a PR, and open PRs that are red, conflicting or labelled needs-human, across the suite checkouts (house rules) |
+| `ai-audit watchdog` | Early warning (#364): model checks, quiet spend lanes, stuck merge retries, unreadable repos and a scanner canary, here and in the API container; alerts once (no LLM) |
+| `ai-audit readiness` | Agent readiness level per repo from its mirror's dev (#164): Runs, Checked, Documented, Guarded, beside its waived and unverified rates (report-only, no LLM) |
+| `ai-audit replay` | History replay (#63): re-emit the stored repo-audit runs' findings into a scratch dir with the real lifecycle applied, and compare pack identity, recurrence links and which fixes stuck with what happened (no LLM, no network; never writes the packs or the DB) |
+| `ai-audit prose-rules` | Rules in each repo's AGENTS.md/CLAUDE.md and the check that enforces each, from its mirror's dev (#59): enforced, unenforced, judgment, no check (report-only; model pass opt-in) |
 | `ai-audit guard-check` | Write-time guard rules on one file (the Claude Code PostToolUse hook; advice, never evidence) |
 | `ai-audit eval` | Reliability evals (#63) |
 | `ai-audit eval trust` | Gates for the trust upgrade: what passes, fails, lacks data, or isn't built |
@@ -298,7 +338,8 @@ Generated from `cli.py`; a test fails when they differ. `ai-audit <command> --he
 
 | Guide | What it covers |
 |---|---|
-| [docs/deployment.md](docs/deployment.md) | Patch validation, nightly timers, Docker, several repos |
+| [docs/deployment.md](docs/deployment.md) | Patch validation, nightly timers, Docker, several repos, audit profiles |
+| [docs/mcp.md](docs/mcp.md) | The MCP server: the agent pack loop as tools, and how to connect a client |
 | [docs/repair-quickstart.md](docs/repair-quickstart.md) | Generating, applying and pushing a repair patch |
 | [docs/spec.md](docs/spec.md) | The product spec: what each part does today |
 
