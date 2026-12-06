@@ -25,13 +25,16 @@ export function parseDenylist(raw: string | undefined): string[] {
   return parse(raw);
 }
 
-/** Every opsec problem in `text`, with its 1-based line. Empty means it may be published. */
-export function opsecFindings(text: string, denylist: string[] = []): OpsecFinding[] {
+/**
+ * Every opsec problem in `text`, with its 1-based line. Empty means it may be published. The denylist has no
+ * default, so no caller can forget it: pass `gateDenylist()`, or `[]` where none applies.
+ */
+export function opsecFindings(text: string, denylist: string[]): OpsecFinding[] {
   return findings(text, denylist);
 }
 
 /** Every opsec problem in the text an image carries (an SVG's source, EXIF/XMP/comments). */
-export function imageOpsecFindings(path: string, data: Buffer, denylist: string[] = []): OpsecFinding[] {
+export function imageOpsecFindings(path: string, data: Buffer, denylist: string[]): OpsecFinding[] {
   return imageFindings(path, data, denylist);
 }
 
