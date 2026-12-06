@@ -15,6 +15,7 @@ CLAUDE.md until one does. Tests are vitest files under `web/src/`; CI is `.githu
 | An SVG (UTF-16 or gzipped included) or a compressed PNG ICC profile hiding such a hit, or an image an SVG embeds as a data URI | `docsOpsec.test.ts` "reads an SVG saved as UTF-16 or gzipped", "reads the images an SVG embeds as data URIs", "reads a PNG's compressed ICC profile" |
 | An opsec gate function called with no denylist at all, and passing | `docsOpsec.test.ts` "refuses to run without a denylist" |
 | `docs:pull` writing anything when the opsec gate refuses one fetched file | `scripts/package-docs.mjs` (gates every file before writing; "nothing was written") |
+| `docs:pull` leaving the imported docs half-written or out of step with `web/schema/docs.json` when a write fails | `packageDocsWrite.test.ts` "leaves the docs and the record as they were when a file can't be written", "puts every swapped directory back when the record can't be written" |
 | An opsec denylist hit that echoes the term | `docsOpsec.test.ts` "reports a denylist hit without echoing the term" |
 | The opsec gate running in GitHub Actions without the private denylist | `docsOpsec.test.ts` "refuses to run without the denylist in GitHub Actions", "has the private denylist when running in GitHub Actions" |
 | A local edit to `web/vendor/dh/` | `ci.yml` job `dh-shared` (`vendor/dh/sync-shared.mjs --check`) |

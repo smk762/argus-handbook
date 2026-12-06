@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Dependabot waits until a GitHub Actions release is 7 days old before proposing it (`cooldown`), so a bad or hijacked release has time to be caught.
 - CI calls argus-ci at its `v1.0.0` release, pinned by commit SHA, instead of the moving `@v1` tag; Dependabot proposes each later argus-ci release as a PR.
 
 ### Added
@@ -48,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs:links` ends a URL before markdown emphasis, a strike, a JSX brace or an escape's backslash (`**https://…**`), which it used to request and report broken, and finds the sources from a checkout path with a space in it.
 - `check:overflow`'s local server answers 500 when serving a file fails, instead of an unhandled rejection that ended the check.
 - A heading slug keeps combining marks (Devanagari vowel signs, a decomposed accent), as GitHub's does.
+- `docs:pull` writes all or nothing: every package's docs and images are staged beside their folders, swapped in only once all are written, and the record last; an error at any step (a disk error, a path that leaves its folder, a bad page) puts back the folders and record as they were, instead of leaving them deleted, half-written or out of step with the record.
 - The workflows pin `actions/checkout` and `actions/setup-node` to a full commit SHA (the tag in a comment), so a repointed tag can't change what CI runs.
 
 - The docs opsec gate reads every file under `src/app` and `src/content`, not only `.md`, `.mdx`, `.ts` and `.tsx`: a `.js`, `.json`, `.yaml`, `.txt`, `.svg` or `.css` source is checked too. Only tests and binary assets (images, icons, fonts) are skipped.

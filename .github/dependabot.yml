@@ -1,4 +1,5 @@
 # Keeps the SHA-pinned actions in .github/workflows current, the suite's own argus-ci releases included.
+# cooldown: a release must be a week old before an update is proposed, so a bad or hijacked one has time to be caught.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -6,3 +7,5 @@ updates:
     schedule:
       interval: monthly
     target-branch: dev
+    cooldown:
+      default-days: 7
