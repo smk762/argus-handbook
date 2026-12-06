@@ -71,7 +71,8 @@ node web/vendor/dh/sync-shared.mjs --check . --against https://dragonhound.dev/b
   `pageMetadata` and `<ServiceFacts id="<id>" />`.
 - **Theme.** `globals.css` overrides only the accent and the stage inks; text on a tint uses the `-ink` colour. React
   never writes the theme: `dh-theme.js` owns it.
-- **Never edit `web/vendor/dh/`.** Fixes go upstream to dragonhound-site's `shared/`; re-sync with its
+- **Never edit `web/vendor/dh/`.** Enforced by: `ci.yml` job `dh-shared` (`vendor/dh/sync-shared.mjs --check`).
+  Fixes go upstream to dragonhound-site's `shared/`; re-sync with its
   `sync-shared.mjs <this repo> --dest web/vendor/dh`, then re-copy `dh-theme.js` to `web/public/`.
 - **The React Compiler lint rules are on.** A `set-state-in-effect` suppression is fine for an effect that only reads
   the DOM, with the reason beside it.
