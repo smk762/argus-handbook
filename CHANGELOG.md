@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- CI calls argus-ci at its `v1.0.0` release, pinned by commit SHA, instead of the moving `@v1` tag; Dependabot proposes each later argus-ci release as a PR.
+
 ### Added
 
 - argus-lens's reference pages under `/packages/lens/` (smk762/argus-lens#171): installation, usage, backends and prompts, reconciliation, refinement, evaluation, HTTP server, Docker, Immich, GPU sharing, replay and dataset export. The lens README became an overview and these hold what it used to. Three setup pages that linked to sections of the old README now link to the matching pages here.
