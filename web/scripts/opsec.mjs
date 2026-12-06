@@ -17,7 +17,7 @@
 /** @typedef {"private-ip" | "link-local" | "home-path" | "server-path" | "email" | "denylist"} OpsecRule */
 /** @typedef {{ rule: OpsecRule, match: string, line: number }} OpsecFinding */
 
-import { inflateSync } from "node:zlib";
+import { gunzipSync, inflateSync } from "node:zlib";
 
 const IPV4 = /\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g;
 
@@ -73,11 +73,14 @@ export function denylistFromEnv(env = process.env) {
 /**
  * Every opsec problem in `text`, with its 1-based line. Empty means it may be
  * published. A denylist hit reports the entry's number, never the term.
+ * The denylist is required, never defaulted: a caller that forgets it would
+ * pass private terms. Pass `[]` (or `gateDenylist()`'s list) explicitly.
  * @param {string} text
- * @param {string[]} [denylist]
+ * @param {string[]} denylist
  * @returns {OpsecFinding[]}
  */
-export function opsecFindings(text, denylist = []) {
+export function opsecFindings(text, denylist) {
+  if (!Array.isArray(denylist)) throw new TypeError("opsecFindings needs the denylist: pass [] explicitly when there is none");
   /** @type {OpsecFinding[]} */
   const out = [];
   const lines = text.split("\n");
@@ -150,11 +153,11 @@ function within(data, start, length) {
 }
 
 // Chunks that hold only pixel data. Every other chunk is scanned, the ones the
-// spec gives no text to (iCCP, caBX/C2PA, private chunks) included.
+// spec gives no text to (caBX/C2PA, private chunks) included; iCCP is inflated first.
 const PNG_PIXELS = new Set(["IDAT", "fdAT"]);
 
 /**
- * PNG metadata: text chunks (tEXt, zTXt, iTXt, decompressed), EXIF, every other
+ * PNG metadata: text chunks (tEXt, zTXt, iTXt, decompressed), the ICC profile (iCCP, decompressed), EXIF, every other
  * non-pixel chunk, and any bytes after IEND. A chunk that runs past the end,
  * or no IEND, is Malformed.
  */
@@ -172,9 +175,15 @@ function pngText(data) {
       break;
     }
     if (PNG_PIXELS.has(type)) continue;
-    if (type === "zTXt") {
+    if (type === "zTXt" || type === "iCCP") {
+      // name, NUL, compression method, then zlib data (the text, or an ICC profile whose desc/cprt tags carry names).
+      // Data that won't inflate is read as it is, name and all, rather than letting the chunk pass.
       const nul = body.indexOf(0);
-      out.push(printableRuns(body.subarray(0, nul)), printableRuns(inflateSync(body.subarray(nul + 2))));
+      try {
+        out.push(printableRuns(body.subarray(0, nul)), printableRuns(inflateSync(body.subarray(nul + 2))));
+      } catch {
+        out.push(printableRuns(body));
+      }
     } else if (type === "iTXt") {
       const nul = body.indexOf(0);
       const compressed = body[nul + 1] === 1;
@@ -255,8 +264,34 @@ function webpText(data) {
   return out.join("\n");
 }
 
+const GZIP = Buffer.from([0x1f, 0x8b]);
+
 /**
- * The text an image file carries, for the gate: an SVG's source, a PNG's,
+ * An SVG's source, decoded by its BOM or zero bytes (UTF-16 LE or BE, else
+ * UTF-8), gunzipped first when it is gzipped (`.svgz`), followed by the text of
+ * every raster image it embeds as a base64 `data:` URI (EXIF and all), which
+ * the source alone only shows as base64.
+ */
+function svgText(data, depth) {
+  if (data.subarray(0, 2).equals(GZIP)) data = gunzipSync(data);
+  let source;
+  if ((data[0] === 0xff && data[1] === 0xfe) || (data[0] !== 0 && data[1] === 0)) source = data.toString("utf16le");
+  else if ((data[0] === 0xfe && data[1] === 0xff) || (data[0] === 0 && data[1] !== 0)) {
+    const even = Buffer.from(data.subarray(0, data.length - (data.length % 2)));
+    source = even.swap16().toString("utf16le");
+  } else source = data.toString("utf8");
+  const embedded = [];
+  if (depth < 4) {
+    for (const m of source.matchAll(/data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)/gi)) {
+      const ext = m[1].toLowerCase() === "svg+xml" ? "svg" : m[1].toLowerCase();
+      embedded.push(imageText(`embedded.${ext}`, Buffer.from(m[2].replace(/\s+/g, ""), "base64"), depth + 1));
+    }
+  }
+  return [source, ...embedded].join("\n");
+}
+
+/**
+ * The text an image file carries, for the gate: an SVG's source (see svgText), a PNG's,
  * JPEG's or WebP's metadata (EXIF, XMP, comments, text and unknown chunks, and
  * anything after the image's end). Any other format, or one whose structure
  * does not parse (truncated, a bad length, a missing end marker), gives every
@@ -264,12 +299,13 @@ function webpText(data) {
  * image it cannot read.
  * @param {string} path
  * @param {Buffer} data
+ * @param {number} [depth] how many SVGs deep this image is embedded
  * @returns {string}
  */
-export function imageText(path, data) {
+export function imageText(path, data, depth = 0) {
   const ext = path.toLowerCase().split(".").pop();
   try {
-    if (ext === "svg") return data.toString("utf8");
+    if (ext === "svg" || ext === "svgz") return svgText(data, depth);
     if (data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return pngText(data);
     if (data[0] === 0xff && data[1] === 0xd8) return jpegText(data);
     if (data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP") return webpText(data);
@@ -284,9 +320,9 @@ export function imageText(path, data) {
  * that text, not the file.
  * @param {string} path
  * @param {Buffer} data
- * @param {string[]} [denylist]
+ * @param {string[]} denylist required, as for opsecFindings
  * @returns {OpsecFinding[]}
  */
-export function imageOpsecFindings(path, data, denylist = []) {
+export function imageOpsecFindings(path, data, denylist) {
   return opsecFindings(imageText(path, data), denylist);
 }

@@ -9,9 +9,10 @@
 //   node scripts/check-links.mjs [--list]   (npm run docs:links)
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+// fileURLToPath, not URL.pathname: that stays percent-encoded (`%20`), so a checkout path with a space would not exist.
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SOURCES = [join(ROOT, "src/app"), join(ROOT, "src/components"), join(ROOT, "src/content"), join(ROOT, "src/lib")];
 // The imported package docs (src/content/packages) are left out: each package
 // owns its links, so this stays about the handbook's own pages.
@@ -41,11 +42,14 @@ function isPublic(url) {
   return host.includes(".") && host !== "host.docker.internal" && !/^[\d.]+$/.test(host);
 }
 
-/** A matched URL without the punctuation after it: trailing `.,;:`, and any `)` it has no `(` for. */
+/**
+ * A matched URL without the punctuation after it: trailing `.,;:`, markdown emphasis or a strike (`*`, `_`, `~`),
+ * a JSX brace (`}`) or an escape's backslash, and any `)` it has no `(` for.
+ */
 function trimUrl(raw) {
   let url = raw;
   for (;;) {
-    url = url.replace(/[.,;:]+$/, "");
+    url = url.replace(/[.,;:*_~}\\]+$/, "");
     if (!url.endsWith(")") || url.split("(").length >= url.split(")").length) return url;
     url = url.slice(0, -1);
   }

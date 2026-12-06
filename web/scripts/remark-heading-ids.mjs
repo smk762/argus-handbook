@@ -6,14 +6,15 @@
 
 /**
  * GitHub-style slug: lower-case, spaces to hyphens, punctuation stripped.
- * Keeps Unicode letters and digits, so `## 概要` yields a real anchor.
+ * Keeps Unicode letters, combining marks and digits, as GitHub does, so `## 概要`
+ * and `## हिन्दी` (its vowel signs are marks) yield real anchors.
  * @param {string} text
  */
 export function slugify(text) {
   return text
     .trim()
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, "")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
