@@ -1,0 +1,76 @@
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { writeAll } from "../../scripts/package-docs.mjs";
+
+/** Every file under `dir`, relative, with its text. */
+function tree(dir: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true })) {
+    if (entry.isFile()) {
+      const path = join(entry.parentPath, entry.name);
+      out[path.slice(dir.length + 1)] = readFileSync(path, "utf8");
+    }
+  }
+  return out;
+}
+
+describe("docs:pull's write (writeAll)", () => {
+  let root: string;
+  let content: string;
+  let images: string;
+  let record: string;
+  let before: Record<string, string>;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "package-docs-write-"));
+    content = join(root, "content", "pkg");
+    images = join(root, "images", "pkg");
+    record = join(root, "docs.json");
+    mkdirSync(join(content, "docs"), { recursive: true });
+    mkdirSync(images, { recursive: true });
+    writeFileSync(join(content, "README.md"), "old readme");
+    writeFileSync(join(content, "docs", "gone.md"), "old page");
+    writeFileSync(join(images, "a.png"), "old image");
+    writeFileSync(record, "old record");
+    before = tree(root);
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it("replaces each directory with exactly the new files, then the record", async () => {
+    await writeAll(
+      new Map([
+        [content, { "README.md": "new readme", "docs/new.md": "new page" }],
+        [images, {}],
+      ]),
+      record,
+      "new record",
+    );
+    expect(tree(root)).toEqual({ "content/pkg/README.md": "new readme", "content/pkg/docs/new.md": "new page", "docs.json": "new record" });
+  });
+
+  it("leaves the docs and the record as they were when a file can't be written", async () => {
+    const dirs = new Map<string, Record<string, string>>([
+      [content, { "README.md": "new readme" }],
+      [images, { "../../escape.png": "x" }],
+    ]);
+    await expect(writeAll(dirs, record, "new record")).rejects.toThrow(/outside/);
+    expect(tree(root)).toEqual(before);
+  });
+
+  it("puts every swapped directory back when the record can't be written", async () => {
+    const dirs = new Map<string, Record<string, string>>([
+      [content, { "README.md": "new readme" }],
+      [images, { "b.png": "new image" }],
+    ]);
+    // A non-empty directory where the record goes: staging and the swaps succeed, the record's rename fails.
+    const blocked = join(root, "blocked.json");
+    mkdirSync(blocked);
+    writeFileSync(join(blocked, "keep"), "x");
+    before = tree(root);
+    await expect(writeAll(dirs, blocked, "new record")).rejects.toThrow();
+    expect(tree(root)).toEqual(before);
+  });
+});

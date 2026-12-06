@@ -15,12 +15,13 @@
 //
 // Every fetched file goes through the opsec gate (scripts/opsec.mjs) before
 // anything is written. It fails closed: one hit in any package writes nothing,
-// and it is fixed in that package, never redacted here.
+// and it is fixed in that package, never redacted here. The write itself is
+// all or nothing too (writeAll): staged, swapped in, rolled back on any error.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { denylistFromEnv, imageOpsecFindings, opsecFindings } from "./opsec.mjs";
@@ -116,20 +117,16 @@ async function pull(shorts) {
     );
   }
 
+  // Plan every write first (paths, hashes, the record's entries), then write it all or nothing.
+  const dirs = new Map();
   for (const [pkg, { commit, version, docs, images }] of fetched) {
-    await rm(contentDir(pkg.short), { recursive: true, force: true });
-    await rm(imagesDir(pkg.short), { recursive: true, force: true });
     const files = {};
     for (const [dir, entries] of [
       [contentDir(pkg.short), docs],
       [imagesDir(pkg.short), images],
     ]) {
-      for (const [path, data] of Object.entries(entries)) {
-        const out = join(dir, path);
-        await mkdir(dirname(out), { recursive: true });
-        await writeFile(out, data);
-        files[rel(out)] = sha256(data);
-      }
+      dirs.set(dir, entries);
+      for (const [path, data] of Object.entries(entries)) files[rel(insideDir(dir, path))] = sha256(data);
     }
     record.packages[pkg.short] = {
       package: pkg.package,
@@ -141,11 +138,68 @@ async function pull(shorts) {
       held: pkg.held ?? [],
       files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b))),
     };
-    console.log(`${pkg.package}: ${Object.keys(files).length} files at ${commit.slice(0, 9)} (${version})`);
   }
   // Nav order, whatever order the packages were pulled in.
   record.packages = Object.fromEntries(PACKAGES.filter((pkg) => record.packages[pkg.short]).map((pkg) => [pkg.short, record.packages[pkg.short]]));
-  await writeFile(RECORD_PATH, `${JSON.stringify(record, null, 2)}\n`);
+  await writeAll(dirs, RECORD_PATH, `${JSON.stringify(record, null, 2)}\n`);
+  for (const pkg of fetched.keys()) {
+    const entry = record.packages[pkg.short];
+    console.log(`${pkg.package}: ${Object.keys(entry.files).length} files at ${entry.commit.slice(0, 9)} (${entry.version})`);
+  }
+}
+
+/** `path` joined onto `dir`, refused if it would land outside it. */
+function insideDir(dir, path) {
+  const out = join(dir, path);
+  const within = relative(dir, out);
+  if (within === "" || within.startsWith("..") || isAbsolute(within)) throw new Error(`${path} would be written outside ${dir}; nothing was written`);
+  return out;
+}
+
+const exists = (path) => stat(path).then(() => true, () => false);
+
+/**
+ * Replaces each directory in `dirs` (dir -> {path: data}) with exactly those files, then writes the
+ * record, all or nothing. Every directory is built in a staging copy beside it first; only once all
+ * are written are they swapped in, the old ones kept aside until the record is in place. An error at
+ * any step puts back what was there and removes the staging, so the docs and the record never part.
+ */
+export async function writeAll(dirs, recordPath, recordText) {
+  const stamp = `${process.pid}-${Date.now()}`;
+  const steps = [...dirs].map(([dir, entries]) => ({ dir, entries, staging: `${dir}.staging-${stamp}`, backup: `${dir}.old-${stamp}`, backedUp: false, swapped: false }));
+  const recordTmp = `${recordPath}.tmp-${stamp}`;
+  try {
+    for (const step of steps) {
+      for (const [path, data] of Object.entries(step.entries)) {
+        insideDir(step.dir, path);
+        const out = insideDir(step.staging, path);
+        await mkdir(dirname(out), { recursive: true });
+        await writeFile(out, data);
+      }
+    }
+    await writeFile(recordTmp, recordText);
+    for (const step of steps) {
+      if (await exists(step.dir)) {
+        await rename(step.dir, step.backup);
+        step.backedUp = true;
+      }
+      if (Object.keys(step.entries).length > 0) {
+        await mkdir(dirname(step.dir), { recursive: true });
+        await rename(step.staging, step.dir);
+        step.swapped = true;
+      }
+    }
+    await rename(recordTmp, recordPath);
+  } catch (error) {
+    for (const step of [...steps].reverse()) {
+      if (step.swapped) await rm(step.dir, { recursive: true, force: true });
+      if (step.backedUp) await rename(step.backup, step.dir);
+      await rm(step.staging, { recursive: true, force: true });
+    }
+    await rm(recordTmp, { force: true });
+    throw error;
+  }
+  for (const step of steps) await rm(step.backup, { recursive: true, force: true });
 }
 
 /** A page's entry in the record: its file, route and title, and an ADR's front matter. */
