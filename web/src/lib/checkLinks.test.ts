@@ -18,6 +18,18 @@ describe("the external link checker's URL extraction", () => {
     expect(urlsIn("(https://example.org/x)")).toEqual(["https://example.org/x"]);
   });
 
+  // Audit pack-argus-handbook-98dc1a0b6b: emphasis, a strike, a JSX brace or an escape after a URL is not part of it.
+  it("ends a URL before markdown emphasis, a JSX brace or an escape", () => {
+    expect(urlsIn("**https://example.org/a** _https://example.org/b_ ~~https://example.org/c~~ {https://example.org/d}")).toEqual([
+      "https://example.org/a",
+      "https://example.org/b",
+      "https://example.org/c",
+      "https://example.org/d",
+    ]);
+    expect(urlsIn("*https://example.org/e*, and https://example.org/f\\")).toEqual(["https://example.org/e", "https://example.org/f"]);
+    expect(urlsIn("https://example.org/snake_case/path")).toEqual(["https://example.org/snake_case/path"]);
+  });
+
   it("skips template literals and example hosts", () => {
     expect(urlsIn("http://localhost:8188 http://nudenet:8080 https://example.org/${id}")).toEqual([]);
   });

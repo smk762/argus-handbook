@@ -41,4 +41,10 @@ describe("the MDX pages' heading ids", () => {
   it("match slugify, which the JSX fallback uses", () => {
     expect(slugify("  概要 — Notes!  ")).toBe("概要-notes");
   });
+
+  // Audit pack-argus-handbook-751461e338: combining marks are part of the word, as on GitHub.
+  it("keep combining marks", () => {
+    expect(slugify("हिन्दी भाषा")).toBe("हिन्दी-भाषा");
+    expect(slugify("Cafe\u0301 menu")).toBe("cafe\u0301-menu");
+  });
 });

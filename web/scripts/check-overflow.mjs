@@ -138,13 +138,20 @@ async function checkNavigation(page, route) {
 }
 
 const server = createServer(async (req, res) => {
-  const file = await resolveFile(req.url ?? "/");
-  if (!file) {
-    res.writeHead(404).end("not found");
-    return;
+  // A handler that throws must answer, not reject: an unhandled rejection would end the whole check.
+  try {
+    const file = await resolveFile(req.url ?? "/");
+    if (!file) {
+      res.writeHead(404).end("not found");
+      return;
+    }
+    const body = await readFile(file);
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" });
+    res.end(body);
+  } catch (err) {
+    if (!res.headersSent) res.writeHead(500);
+    res.end(String(err));
   }
-  res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" });
-  res.end(await readFile(file));
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
