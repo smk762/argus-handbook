@@ -17,7 +17,7 @@
 /** @typedef {"private-ip" | "link-local" | "home-path" | "server-path" | "email" | "denylist"} OpsecRule */
 /** @typedef {{ rule: OpsecRule, match: string, line: number }} OpsecFinding */
 
-import { gunzipSync, inflateSync } from "node:zlib";
+import { constants as zlibConstants, gunzipSync, inflateSync } from "node:zlib";
 
 const IPV4 = /\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g;
 
@@ -143,6 +143,40 @@ function printableRuns(data) {
   return [...utf8Runs(data), ...utf16Runs(data)].join("\n");
 }
 
+// A truncated stream gives what it holds instead of throwing, so its text is still read.
+const PARTIAL = { finishFlush: zlibConstants.Z_SYNC_FLUSH };
+
+/** The printable runs of zlib data, inflated; data that won't inflate is read as it is, rather than passing. */
+function inflatedRuns(data) {
+  try {
+    return printableRuns(inflateSync(data, PARTIAL));
+  } catch {
+    return printableRuns(data);
+  }
+}
+
+/**
+ * The text of every zlib or gzip stream that starts anywhere in data, inflated
+ * as far as it goes: a file the parsers cannot follow may still hold
+ * compressed text (zTXt, iTXt, iCCP, a .svgz), which raw bytes never show.
+ */
+function compressedRuns(data) {
+  const out = [];
+  for (let at = 0; at + 2 < data.length; at++) {
+    const gzip = data[at] === 0x1f && data[at + 1] === 0x8b && data[at + 2] === 0x08;
+    // A zlib header: deflate, a window of at most 32 KiB, no preset dictionary, and the check bits.
+    const zlib = (data[at] & 0x0f) === 8 && data[at] >> 4 <= 7 && !(data[at + 1] & 0x20) && ((data[at] << 8) | data[at + 1]) % 31 === 0;
+    if (!gzip && !zlib) continue;
+    try {
+      const runs = printableRuns((gzip ? gunzipSync : inflateSync)(data.subarray(at), PARTIAL));
+      if (runs) out.push(runs);
+    } catch {
+      // Not a stream after all.
+    }
+  }
+  return out.join("\n");
+}
+
 /** A structure the parser cannot follow: imageText falls back to scanning the whole file. */
 class Malformed extends Error {}
 
@@ -177,20 +211,15 @@ function pngText(data) {
     if (PNG_PIXELS.has(type)) continue;
     if (type === "zTXt" || type === "iCCP") {
       // name, NUL, compression method, then zlib data (the text, or an ICC profile whose desc/cprt tags carry names).
-      // Data that won't inflate is read as it is, name and all, rather than letting the chunk pass.
       const nul = body.indexOf(0);
-      try {
-        out.push(printableRuns(body.subarray(0, nul)), printableRuns(inflateSync(body.subarray(nul + 2))));
-      } catch {
-        out.push(printableRuns(body));
-      }
+      out.push(printableRuns(body.subarray(0, nul)), inflatedRuns(body.subarray(nul + 2)));
     } else if (type === "iTXt") {
       const nul = body.indexOf(0);
       const compressed = body[nul + 1] === 1;
       const lang = body.indexOf(0, nul + 3);
       const translated = body.indexOf(0, lang + 1);
       const text = body.subarray(translated + 1);
-      out.push(printableRuns(body.subarray(0, translated)), printableRuns(compressed ? inflateSync(text) : text));
+      out.push(printableRuns(body.subarray(0, translated)), compressed ? inflatedRuns(text) : printableRuns(text));
     } else out.push(printableRuns(body));
   }
   return out.join("\n");
@@ -295,8 +324,8 @@ function svgText(data, depth) {
  * JPEG's or WebP's metadata (EXIF, XMP, comments, text and unknown chunks, and
  * anything after the image's end). Any other format, or one whose structure
  * does not parse (truncated, a bad length, a missing end marker), gives every
- * printable run in the file, so the gate fails closed rather than passing an
- * image it cannot read.
+ * printable run in the file and in every zlib or gzip stream in it, so the gate
+ * fails closed rather than passing an image it cannot read, compressed text included.
  * @param {string} path
  * @param {Buffer} data
  * @param {number} [depth] how many SVGs deep this image is embedded
@@ -312,7 +341,7 @@ export function imageText(path, data, depth = 0) {
   } catch {
     // A truncated or malformed file (Malformed, or a read past the end): scan all of it.
   }
-  return printableRuns(data);
+  return [printableRuns(data), compressedRuns(data)].join("\n");
 }
 
 /**

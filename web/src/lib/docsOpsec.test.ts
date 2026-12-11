@@ -251,6 +251,21 @@ describe("imageOpsecFindings", () => {
     expect(imageOpsecFindings("a.png", Buffer.concat([head, chunk("IDAT", Buffer.from(" 10.0.0.5 "))]), []).map((f) => f.rule)).toEqual(["private-ip"]);
   });
 
+  // Audit pack-argus-handbook-a2cc88fe03: a file the parsers cannot follow still has its compressed text inflated.
+  it("inflates compressed text in a malformed or truncated image", () => {
+    const ztxt = chunk("zTXt", Buffer.concat([Buffer.from("Comment\0\0"), deflateSync(Buffer.from("host 192.168.4.2"))]));
+    const badItxt = chunk("iTXt", Buffer.from("XML:com.adobe.xmp\0\x01\0en\0\0not zlib data"));
+    expect(imageOpsecFindings("a.png", png(ztxt, badItxt), []).map((f) => f.rule)).toEqual(["private-ip"]);
+    const head = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(imageOpsecFindings("a.png", Buffer.concat([head, ztxt]), []).map((f) => f.rule)).toEqual(["private-ip"]); // no IEND
+    const cut = deflateSync(Buffer.from("made on /home/alice/box ".repeat(4)));
+    const truncated = chunk("zTXt", Buffer.concat([Buffer.from("Comment\0\0"), cut.subarray(0, cut.length - 6)]));
+    expect(imageOpsecFindings("a.png", png(truncated), []).map((f) => f.rule)).toContain("home-path");
+    const svgz = gzipSync(Buffer.from('<svg><text x="1">mount /mnt/tank</text></svg>'));
+    expect(imageOpsecFindings("a.svgz", svgz.subarray(0, svgz.length - 4), []).map((f) => f.rule)).toEqual(["server-path"]);
+    expect(imageOpsecFindings("a.png", png(chunk("zTXt", Buffer.concat([Buffer.from("Comment\0\0"), deflateSync(Buffer.from("a tool"))])), badItxt), [])).toEqual([]);
+  });
+
   it("reads a JPEG through its scans to EOI, and bytes after it", () => {
     const scan = Buffer.from([0xff, 0xda, 0, 2, 0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56]);
     const later = Buffer.concat([Buffer.from([0xff, 0xd8]), scan, segment(0xfe, "late comment /home/alice"), Buffer.from([0xff, 0xd9])]);
