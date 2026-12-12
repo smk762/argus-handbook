@@ -177,6 +177,11 @@ function compressedRuns(data) {
   return out.join("\n");
 }
 
+/** Printable text and every zlib or gzip stream. Used for a tail the parser does not structure. */
+function scannedRuns(data) {
+  return [printableRuns(data), compressedRuns(data)].filter(Boolean).join("\n");
+}
+
 /** A structure the parser cannot follow: imageText falls back to scanning the whole file. */
 class Malformed extends Error {}
 
@@ -205,7 +210,7 @@ function pngText(data) {
     within(data, at + 8 + length, 4); // the CRC
     at += 12 + length;
     if (type === "IEND") {
-      out.push(printableRuns(data.subarray(at)));
+      out.push(scannedRuns(data.subarray(at)));
       break;
     }
     if (PNG_PIXELS.has(type)) continue;
@@ -246,7 +251,7 @@ function jpegText(data) {
       continue;
     }
     if (marker === 0xd9) {
-      out.push(printableRuns(data.subarray(at + 2)));
+      out.push(scannedRuns(data.subarray(at + 2)));
       break;
     }
     if (at + 4 > data.length) throw new Malformed("JPEG segment header runs past the end");
@@ -289,7 +294,7 @@ function webpText(data) {
     if (!WEBP_PIXELS.has(type)) out.push(printableRuns(data.subarray(at + 8, at + 8 + length)));
     at += 8 + length + (length % 2);
   }
-  out.push(printableRuns(data.subarray(end)));
+  out.push(scannedRuns(data.subarray(end)));
   return out.join("\n");
 }
 
@@ -313,10 +318,14 @@ function svgText(data, depth) {
   // would not fall back to a full scan. Only real markup is SVG.
   if (!source.replace(/^\uFEFF/, "").trimStart().startsWith("<")) throw new Malformed("SVG input is not XML");
   const embedded = [];
-  if (depth < 4) {
-    for (const m of source.matchAll(/data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)/gi)) {
+  for (const m of source.matchAll(/data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)/gi)) {
+    const bytes = Buffer.from(m[2].replace(/\s+/g, ""), "base64");
+    if (depth < 4) {
       const ext = m[1].toLowerCase() === "svg+xml" ? "svg" : m[1].toLowerCase();
-      embedded.push(imageText(`embedded.${ext}`, Buffer.from(m[2].replace(/\s+/g, ""), "base64"), depth + 1));
+      embedded.push(imageText(`embedded.${ext}`, bytes, depth + 1));
+    } else {
+      // Deeper nesting is not parsed as an image. The payload is still scanned, or its text would pass.
+      embedded.push(scannedRuns(bytes));
     }
   }
   return [source, ...embedded].join("\n");
