@@ -327,4 +327,17 @@ describe("imageOpsecFindings", () => {
     expect(imageOpsecFindings("a.webp", truncated, []).map((f) => f.rule)).toEqual(["private-ip"]);
     expect(imageOpsecFindings("a.webp", webp(riffChunk("XMP ", Buffer.from("<x>a tool</x>"))), [])).toEqual([]);
   });
+
+  // Audit pack-argus-handbook-4a8aa9c10e: decompression has an output cap, and crossing it fails the gate.
+  it("refuses an image whose compressed text inflates past the output cap", () => {
+    const bomb = Buffer.alloc(4 * 1024 * 1024 + 64 * 1024, 0x41);
+    const zlib = deflateSync(bomb);
+    const gzip = gzipSync(bomb);
+    expect(zlib.length).toBeLessThan(64 * 1024);
+    expect(gzip.length).toBeLessThan(64 * 1024);
+    expect(() => imageOpsecFindings("note.bin", zlib, [])).toThrow(/inflates past/);
+    expect(() => imageOpsecFindings("a.svgz", gzip, [])).toThrow(/inflates past/);
+    const ztxt = chunk("zTXt", Buffer.concat([Buffer.from("Comment\0\0"), zlib]));
+    expect(() => imageOpsecFindings("a.png", png(ztxt), [])).toThrow(/inflates past/);
+  });
 });
