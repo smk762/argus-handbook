@@ -74,7 +74,7 @@ async function fetchPackage(pkg) {
     const adrs = adrFiles(listed);
     if (adrs.length === 0 && listed.some((path) => isAdrFile(path))) console.log(`${pkg.repo}: ${ADR_DIR}/ has records but no README.md index, so none are imported`);
     const docs = Object.fromEntries([...pkg.docs, ...adrs].map((path) => [path, show(path).toString()]));
-    const held = Object.fromEntries((pkg.held ?? []).map((path) => [path, show(path).toString()]));
+    const held = readHeld(pkg, show);
     const images = {};
     for (const [path, text] of Object.entries(docs)) for (const at of repoImages(pkg, path, text)) images[at] = show(at);
     return { commit, version, docs, held, images };
@@ -157,6 +157,25 @@ function insideDir(dir, path) {
 }
 
 const exists = (path) => stat(path).then(() => true, () => false);
+
+/**
+ * The text of each held file. Held files are informational, so a path that is
+ * not in this commit is logged and skipped instead of aborting the pull.
+ * @param {{ repo: string, held?: string[] }} pkg
+ * @param {(path: string) => { toString(): string }} show
+ */
+export function readHeld(pkg, show) {
+  const held = {};
+  for (const path of pkg.held ?? []) {
+    try {
+      held[path] = show(path).toString();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message.split("\n")[0] : String(error);
+      console.log(`${pkg.repo} ${path} is listed as held but is not in this commit (${reason})`);
+    }
+  }
+  return held;
+}
 
 /**
  * Replaces each directory in `dirs` (dir -> {path: data}) with exactly those files, then writes the
