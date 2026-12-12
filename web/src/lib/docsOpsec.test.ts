@@ -59,6 +59,19 @@ describe("opsecFindings", () => {
     expect(found).toEqual([{ rule: "denylist", match: "denylist entry #1", line: 1 }]);
   });
 
+  // Audit pack-argus-handbook-6ad7fc7dc9: a path or email that contains a denylist term must not repeat it.
+  it("redacts a denylist term inside another rule's match", () => {
+    const found = opsecFindings("/home/alice/notes and /home/bob/notes and ada@alice.com", ["alice"]);
+    expect(found.map((f) => f.rule)).toEqual(["home-path", "home-path", "email", "denylist"]);
+    expect(found.map((f) => f.match)).toEqual([
+      "<redacted: denylist entry #1>",
+      "/home/bob",
+      "<redacted: denylist entry #1>",
+      "denylist entry #1",
+    ]);
+    expect(JSON.stringify(found)).not.toContain("alice");
+  });
+
   // Audit pack-argus-handbook-ae2ed19917: no default denylist, so a caller can't drop it and pass private terms.
   it("refuses to run without a denylist", () => {
     // @ts-expect-error the denylist is required
