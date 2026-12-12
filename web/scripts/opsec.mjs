@@ -79,6 +79,13 @@ export function denylistFromEnv(env = process.env) {
  * @param {string[]} denylist
  * @returns {OpsecFinding[]}
  */
+/** A match that contains a denylist term must not repeat it. The term is a secret. */
+function hiddenMatch(match, lowered) {
+  const low = match.toLowerCase();
+  const j = lowered.findIndex((term) => term && low.includes(term));
+  return j === -1 ? match : `<redacted: denylist entry #${j + 1}>`;
+}
+
 export function opsecFindings(text, denylist) {
   if (!Array.isArray(denylist)) throw new TypeError("opsecFindings needs the denylist: pass [] explicitly when there is none");
   /** @type {OpsecFinding[]} */
@@ -91,15 +98,15 @@ export function opsecFindings(text, denylist) {
       const octets = m.slice(1, 5).map(Number);
       if (octets.some((o) => o > 255)) continue;
       const rule = ipv4Rule(octets[0], octets[1]);
-      if (rule) out.push({ rule, match: m[0], line });
+      if (rule) out.push({ rule, match: hiddenMatch(m[0], lowered), line });
     }
     for (const { rule, re } of PATTERNS) {
       for (const m of lineText.matchAll(re)) {
         if (rule === "email") {
-          if (!RESERVED_EMAIL_DOMAIN.test(m[1])) out.push({ rule, match: m[0], line });
+          if (!RESERVED_EMAIL_DOMAIN.test(m[1])) out.push({ rule, match: hiddenMatch(m[0], lowered), line });
           continue;
         }
-        out.push({ rule, match: (m[1] ?? m[0]).trim(), line });
+        out.push({ rule, match: hiddenMatch((m[1] ?? m[0]).trim(), lowered), line });
       }
     }
     const low = lineText.toLowerCase();
