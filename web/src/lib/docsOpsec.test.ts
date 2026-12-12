@@ -205,6 +205,29 @@ describe("imageOpsecFindings", () => {
     expect(imageOpsecFindings("a.svgz", gzipSync(Buffer.from("<svg/>")), [])).toEqual([]);
   });
 
+  // Audit pack-argus-handbook-bd3311deca: the name does not choose the parser.
+  it("reads a raster file by its bytes when the name says svg, and scans a non-XML svg", () => {
+    const ztxt = Buffer.concat([Buffer.from("Comment\0\0"), deflateSync(Buffer.from("host 192.168.4.2"))]);
+    expect(imageOpsecFindings("photo.svg", png(chunk("zTXt", ztxt)), []).map((f) => f.rule)).toEqual(["private-ip"]);
+    const le = Buffer.from("XPComment C:\\Users\\alice", "utf16le");
+    const head = Buffer.from([0xff, 0xe1, 0, 0]);
+    head.writeUInt16BE(le.length + 8, 2);
+    expect(imageOpsecFindings("photo.svg", jpeg(Buffer.concat([head, Buffer.from("Exif\0\0"), le])), []).map((f) => f.rule)).toEqual(["home-path"]);
+    const riffChunk = (type: string, body: Buffer) => {
+      const chunkHead = Buffer.alloc(8);
+      chunkHead.write(type, 0, "latin1");
+      chunkHead.writeUInt32LE(body.length, 4);
+      return Buffer.concat([chunkHead, body, Buffer.alloc(body.length % 2)]);
+    };
+    const xmp = Buffer.from("C:\\Users\\alice", "utf16le");
+    const body = Buffer.concat([Buffer.from("WEBP"), riffChunk("XMP ", xmp)]);
+    const webp = Buffer.from("RIFF\0\0\0\0");
+    webp.writeUInt32LE(body.length, 4);
+    expect(imageOpsecFindings("photo.svg", Buffer.concat([webp, body]), []).map((f) => f.rule)).toEqual(["home-path"]);
+    const note = Buffer.concat([Buffer.from("note "), Buffer.from("/home/alice/notes", "utf16le")]);
+    expect(imageOpsecFindings("note.svg", note, []).map((f) => f.rule)).toEqual(["home-path"]);
+  });
+
   // Audit pack-argus-handbook-624833a521: a raster image embedded in an SVG keeps its EXIF; it is decoded and read.
   it("reads the images an SVG embeds as data URIs", () => {
     const photo = jpeg(segment(0xe1, "Exif\0\0 /Users/alice/Pictures")).toString("base64");
