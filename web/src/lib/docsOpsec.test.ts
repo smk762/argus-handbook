@@ -340,4 +340,28 @@ describe("imageOpsecFindings", () => {
     expect(imageOpsecFindings("a.webp", truncated, []).map((f) => f.rule)).toEqual(["private-ip"]);
     expect(imageOpsecFindings("a.webp", webp(riffChunk("XMP ", Buffer.from("<x>a tool</x>"))), [])).toEqual([]);
   });
+
+  // Audit pack-argus-handbook-291937eb2e: a tail after a parsed image, and an embed past the depth cap, still inflate.
+  it("inflates compressed text after the image ends, and inside an SVG nested past the depth cap", () => {
+    const secret = deflateSync(Buffer.from("host 192.168.4.2"));
+    expect(secret.includes(Buffer.from("192.168.4.2"))).toBe(false);
+    expect(imageOpsecFindings("a.png", Buffer.concat([png(), secret]), []).map((f) => f.rule)).toEqual(["private-ip"]);
+    expect(imageOpsecFindings("a.jpg", Buffer.concat([jpeg(), secret]), []).map((f) => f.rule)).toEqual(["private-ip"]);
+    const riffChunk = (type: string, body: Buffer) => {
+      const head = Buffer.alloc(8);
+      head.write(type, 0, "latin1");
+      head.writeUInt32LE(body.length, 4);
+      return Buffer.concat([head, body, Buffer.alloc(body.length % 2)]);
+    };
+    const body = Buffer.concat([Buffer.from("WEBP"), riffChunk("VP8 ", Buffer.from("pixels"))]);
+    const webp = Buffer.from("RIFF\0\0\0\0");
+    webp.writeUInt32LE(body.length, 4);
+    expect(imageOpsecFindings("a.webp", Buffer.concat([webp, body, secret]), []).map((f) => f.rule)).toEqual(["private-ip"]);
+
+    const ztxt = Buffer.concat([Buffer.from("Comment\0\0"), secret]);
+    let svg: Buffer = Buffer.from(`<svg><image href="data:image/png;base64,${png(chunk("zTXt", ztxt)).toString("base64")}"/></svg>`);
+    for (let i = 0; i < 4; i++) svg = Buffer.from(`<svg><image href="data:image/svg+xml;base64,${svg.toString("base64")}"/></svg>`);
+    expect(svg.includes(Buffer.from("192.168.4.2"))).toBe(false);
+    expect(imageOpsecFindings("a.svg", svg, []).map((f) => f.rule)).toEqual(["private-ip"]);
+  });
 });
