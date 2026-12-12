@@ -184,6 +184,11 @@ describe("front matter", () => {
     expect(slugOf("docs/adr/README.md")).toBe("adr");
     expect(slugOf("docs/adr/0002-a.md")).toBe("adr/0002-a");
   });
+
+  it("keeps an ADR whose name git ls-tree would quote", () => {
+    // core.quotePath wraps non-ASCII as C escapes. Without decoding, the record drops the file.
+    expect(adrFiles(["docs/adr/README.md", '"docs/adr/0003-caf\\303\\251.md"'])).toEqual(["docs/adr/README.md", "docs/adr/0003-café.md"]);
+  });
 });
 
 describe("versionOf", () => {

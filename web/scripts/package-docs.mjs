@@ -70,11 +70,12 @@ async function fetchPackage(pkg) {
     const version = versionAt(git, commit);
     const show = (path) => git("show", `${commit}:${path}`);
     // The allowlist, then the ADRs the commit has (the index and the numbered records, see adrFiles).
-    const listed = git("ls-tree", "--name-only", commit, "--", `${ADR_DIR}/`).toString().split("\n").filter(Boolean);
+    // `-z` keeps a non-ASCII name unquoted. Without it, core.quotePath wraps the path and adrFiles misses it.
+    const listed = git("ls-tree", "-z", "--name-only", commit, "--", `${ADR_DIR}/`).toString().split("\0").filter(Boolean);
     const adrs = adrFiles(listed);
     if (adrs.length === 0 && listed.some((path) => isAdrFile(path))) console.log(`${pkg.repo}: ${ADR_DIR}/ has records but no README.md index, so none are imported`);
     const docs = Object.fromEntries([...pkg.docs, ...adrs].map((path) => [path, show(path).toString()]));
-    const held = Object.fromEntries((pkg.held ?? []).map((path) => [path, show(path).toString()]));
+    const held = readHeld(pkg, show);
     const images = {};
     for (const [path, text] of Object.entries(docs)) for (const at of repoImages(pkg, path, text)) images[at] = show(at);
     return { commit, version, docs, held, images };
@@ -159,6 +160,25 @@ function insideDir(dir, path) {
 const exists = (path) => stat(path).then(() => true, () => false);
 
 /**
+ * The text of each held file. Held files are informational, so a path that is
+ * not in this commit is logged and skipped instead of aborting the pull.
+ * @param {{ repo: string, held?: string[] }} pkg
+ * @param {(path: string) => { toString(): string }} show
+ */
+export function readHeld(pkg, show) {
+  const held = {};
+  for (const path of pkg.held ?? []) {
+    try {
+      held[path] = show(path).toString();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message.split("\n")[0] : String(error);
+      console.log(`${pkg.repo} ${path} is listed as held but is not in this commit (${reason})`);
+    }
+  }
+  return held;
+}
+
+/**
  * Replaces each directory in `dirs` (dir -> {path: data}) with exactly those files, then writes the
  * record, all or nothing. Every directory is built in a staging copy beside it first; only once all
  * are written are they swapped in, the old ones kept aside until the record is in place. An error at
@@ -191,12 +211,21 @@ export async function writeAll(dirs, recordPath, recordText) {
     }
     await rename(recordTmp, recordPath);
   } catch (error) {
+    // One restore step failing must not abandon the others or replace the error
+    // that started the rollback. Each step is attempted; the original error is rethrown.
+    const rollback = async (fn) => {
+      try {
+        await fn();
+      } catch (rollbackError) {
+        if (error instanceof Error && error.cause === undefined) error.cause = rollbackError;
+      }
+    };
     for (const step of [...steps].reverse()) {
-      if (step.swapped) await rm(step.dir, { recursive: true, force: true });
-      if (step.backedUp) await rename(step.backup, step.dir);
-      await rm(step.staging, { recursive: true, force: true });
+      if (step.swapped) await rollback(() => rm(step.dir, { recursive: true, force: true }));
+      if (step.backedUp) await rollback(() => rename(step.backup, step.dir));
+      await rollback(() => rm(step.staging, { recursive: true, force: true }));
     }
-    await rm(recordTmp, { force: true });
+    await rollback(() => rm(recordTmp, { force: true }));
     throw error;
   }
   for (const step of steps) await rm(step.backup, { recursive: true, force: true });

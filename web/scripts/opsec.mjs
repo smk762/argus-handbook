@@ -79,6 +79,13 @@ export function denylistFromEnv(env = process.env) {
  * @param {string[]} denylist
  * @returns {OpsecFinding[]}
  */
+/** A match that contains a denylist term must not repeat it. The term is a secret. */
+function hiddenMatch(match, lowered) {
+  const low = match.toLowerCase();
+  const j = lowered.findIndex((term) => term && low.includes(term));
+  return j === -1 ? match : `<redacted: denylist entry #${j + 1}>`;
+}
+
 export function opsecFindings(text, denylist) {
   if (!Array.isArray(denylist)) throw new TypeError("opsecFindings needs the denylist: pass [] explicitly when there is none");
   /** @type {OpsecFinding[]} */
@@ -91,15 +98,15 @@ export function opsecFindings(text, denylist) {
       const octets = m.slice(1, 5).map(Number);
       if (octets.some((o) => o > 255)) continue;
       const rule = ipv4Rule(octets[0], octets[1]);
-      if (rule) out.push({ rule, match: m[0], line });
+      if (rule) out.push({ rule, match: hiddenMatch(m[0], lowered), line });
     }
     for (const { rule, re } of PATTERNS) {
       for (const m of lineText.matchAll(re)) {
         if (rule === "email") {
-          if (!RESERVED_EMAIL_DOMAIN.test(m[1])) out.push({ rule, match: m[0], line });
+          if (!RESERVED_EMAIL_DOMAIN.test(m[1])) out.push({ rule, match: hiddenMatch(m[0], lowered), line });
           continue;
         }
-        out.push({ rule, match: (m[1] ?? m[0]).trim(), line });
+        out.push({ rule, match: hiddenMatch((m[1] ?? m[0]).trim(), lowered), line });
       }
     }
     const low = lineText.toLowerCase();
@@ -200,6 +207,11 @@ function compressedRuns(data) {
   return out.join("\n");
 }
 
+/** Printable text and every zlib or gzip stream. Used for a tail the parser does not structure. */
+function scannedRuns(data) {
+  return [printableRuns(data), compressedRuns(data)].filter(Boolean).join("\n");
+}
+
 /** A structure the parser cannot follow: imageText falls back to scanning the whole file. */
 class Malformed extends Error {}
 
@@ -228,7 +240,7 @@ function pngText(data) {
     within(data, at + 8 + length, 4); // the CRC
     at += 12 + length;
     if (type === "IEND") {
-      out.push(printableRuns(data.subarray(at)));
+      out.push(scannedRuns(data.subarray(at)));
       break;
     }
     if (PNG_PIXELS.has(type)) continue;
@@ -269,7 +281,7 @@ function jpegText(data) {
       continue;
     }
     if (marker === 0xd9) {
-      out.push(printableRuns(data.subarray(at + 2)));
+      out.push(scannedRuns(data.subarray(at + 2)));
       break;
     }
     if (at + 4 > data.length) throw new Malformed("JPEG segment header runs past the end");
@@ -312,7 +324,7 @@ function webpText(data) {
     if (!WEBP_PIXELS.has(type)) out.push(printableRuns(data.subarray(at + 8, at + 8 + length)));
     at += 8 + length + (length % 2);
   }
-  out.push(printableRuns(data.subarray(end)));
+  out.push(scannedRuns(data.subarray(end)));
   return out.join("\n");
 }
 
@@ -336,10 +348,14 @@ function svgText(data, depth) {
   // would not fall back to a full scan. Only real markup is SVG.
   if (!source.replace(/^\uFEFF/, "").trimStart().startsWith("<")) throw new Malformed("SVG input is not XML");
   const embedded = [];
-  if (depth < 4) {
-    for (const m of source.matchAll(/data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)/gi)) {
+  for (const m of source.matchAll(/data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)/gi)) {
+    const bytes = Buffer.from(m[2].replace(/\s+/g, ""), "base64");
+    if (depth < 4) {
       const ext = m[1].toLowerCase() === "svg+xml" ? "svg" : m[1].toLowerCase();
-      embedded.push(imageText(`embedded.${ext}`, Buffer.from(m[2].replace(/\s+/g, ""), "base64"), depth + 1));
+      embedded.push(imageText(`embedded.${ext}`, bytes, depth + 1));
+    } else {
+      // Deeper nesting is not parsed as an image. The payload is still scanned, or its text would pass.
+      embedded.push(scannedRuns(bytes));
     }
   }
   return [source, ...embedded].join("\n");
