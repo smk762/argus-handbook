@@ -210,12 +210,21 @@ export async function writeAll(dirs, recordPath, recordText) {
     }
     await rename(recordTmp, recordPath);
   } catch (error) {
+    // One restore step failing must not abandon the others or replace the error
+    // that started the rollback. Each step is attempted; the original error is rethrown.
+    const rollback = async (fn) => {
+      try {
+        await fn();
+      } catch (rollbackError) {
+        if (error instanceof Error && error.cause === undefined) error.cause = rollbackError;
+      }
+    };
     for (const step of [...steps].reverse()) {
-      if (step.swapped) await rm(step.dir, { recursive: true, force: true });
-      if (step.backedUp) await rename(step.backup, step.dir);
-      await rm(step.staging, { recursive: true, force: true });
+      if (step.swapped) await rollback(() => rm(step.dir, { recursive: true, force: true }));
+      if (step.backedUp) await rollback(() => rename(step.backup, step.dir));
+      await rollback(() => rm(step.staging, { recursive: true, force: true }));
     }
-    await rm(recordTmp, { force: true });
+    await rollback(() => rm(recordTmp, { force: true }));
     throw error;
   }
   for (const step of steps) await rm(step.backup, { recursive: true, force: true });

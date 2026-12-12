@@ -3,6 +3,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const restoreFail = vi.hoisted(() => ({ dest: null as string | null }));
+
+vi.mock("node:fs/promises", async () => {
+  const real = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+  return {
+    ...real,
+    rename: async (from: string, to: string) => {
+      if (restoreFail.dest && to === restoreFail.dest && from.includes(".old-")) throw new Error("restore rename failed");
+      return real.rename(from, to);
+    },
+  };
+});
+
 import { readHeld, writeAll } from "../../scripts/package-docs.mjs";
 
 /** Every file under `dir`, relative, with its text. */
@@ -91,5 +104,25 @@ describe("docs:pull's write (writeAll)", () => {
     before = tree(root);
     await expect(writeAll(dirs, blocked, "new record")).rejects.toThrow();
     expect(tree(root)).toEqual(before);
+  });
+
+  // Audit pack-argus-handbook-57539175fa: a failed restore of one directory must not skip the rest or hide the original error.
+  it("restores the other directories when one rollback rename fails", async () => {
+    const dirs = new Map<string, Record<string, string>>([
+      [content, { "README.md": "new readme" }],
+      [images, { "b.png": "new image" }],
+    ]);
+    const blocked = join(root, "blocked.json");
+    mkdirSync(blocked);
+    writeFileSync(join(blocked, "keep"), "x");
+    restoreFail.dest = images;
+    try {
+      await expect(writeAll(dirs, blocked, "new record")).rejects.toThrow(/EISDIR/);
+    } finally {
+      restoreFail.dest = null;
+    }
+    expect(readFileSync(join(content, "README.md"), "utf8")).toBe("old readme");
+    expect(readFileSync(join(content, "docs", "gone.md"), "utf8")).toBe("old page");
+    expect(readdirSync(root).some((name) => name.includes(".tmp-") || name.includes(".staging-"))).toBe(false);
   });
 });
