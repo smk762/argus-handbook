@@ -151,13 +151,35 @@ function printableRuns(data) {
 }
 
 // A truncated stream gives what it holds instead of throwing, so its text is still read.
-const PARTIAL = { finishFlush: zlibConstants.Z_SYNC_FLUSH };
+// The output cap stops a small highly-compressible stream (a zip bomb in an imported
+// image) from expanding without bound. Hitting it fails the gate: falling back to the
+// raw bytes would let that image pass, because the secret is only visible once inflated.
+const INFLATE_CAP = 4 * 1024 * 1024;
+const INFLATE = { finishFlush: zlibConstants.Z_SYNC_FLUSH, maxOutputLength: INFLATE_CAP };
+
+class InflateCap extends Error {
+  constructor() {
+    super(`compressed image text inflates past ${INFLATE_CAP} bytes`);
+    this.name = "InflateCap";
+  }
+}
+
+/** @param {Buffer} data @param {boolean} gzip */
+function inflateCapped(data, gzip) {
+  try {
+    return (gzip ? gunzipSync : inflateSync)(data, INFLATE);
+  } catch (error) {
+    if (error && error.code === "ERR_BUFFER_TOO_LARGE") throw new InflateCap();
+    throw error;
+  }
+}
 
 /** The printable runs of zlib data, inflated; data that won't inflate is read as it is, rather than passing. */
 function inflatedRuns(data) {
   try {
-    return printableRuns(inflateSync(data, PARTIAL));
-  } catch {
+    return printableRuns(inflateCapped(data, false));
+  } catch (error) {
+    if (error instanceof InflateCap) throw error;
     return printableRuns(data);
   }
 }
@@ -175,9 +197,10 @@ function compressedRuns(data) {
     const zlib = (data[at] & 0x0f) === 8 && data[at] >> 4 <= 7 && !(data[at + 1] & 0x20) && ((data[at] << 8) | data[at + 1]) % 31 === 0;
     if (!gzip && !zlib) continue;
     try {
-      const runs = printableRuns((gzip ? gunzipSync : inflateSync)(data.subarray(at), PARTIAL));
+      const runs = printableRuns(inflateCapped(data.subarray(at), gzip));
       if (runs) out.push(runs);
-    } catch {
+    } catch (error) {
+      if (error instanceof InflateCap) throw error;
       // Not a stream after all.
     }
   }
@@ -314,7 +337,7 @@ const GZIP = Buffer.from([0x1f, 0x8b]);
  * the source alone only shows as base64.
  */
 function svgText(data, depth) {
-  if (data.subarray(0, 2).equals(GZIP)) data = gunzipSync(data);
+  if (data.subarray(0, 2).equals(GZIP)) data = inflateCapped(data, true);
   let source;
   if ((data[0] === 0xff && data[1] === 0xfe) || (data[0] !== 0 && data[1] === 0)) source = data.toString("utf16le");
   else if ((data[0] === 0xfe && data[1] === 0xff) || (data[0] === 0 && data[1] !== 0)) {
@@ -360,7 +383,8 @@ export function imageText(path, data, depth = 0) {
     if (data[0] === 0xff && data[1] === 0xd8) return jpegText(data);
     if (data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP") return webpText(data);
     if (ext === "svg" || ext === "svgz") return svgText(data, depth);
-  } catch {
+  } catch (error) {
+    if (error instanceof InflateCap) throw error;
     // A truncated or malformed file (Malformed, or a read past the end): scan all of it.
   }
   return [printableRuns(data), compressedRuns(data)].join("\n");
