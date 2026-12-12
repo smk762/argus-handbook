@@ -16,7 +16,7 @@ vi.mock("node:fs/promises", async () => {
   };
 });
 
-import { writeAll } from "../../scripts/package-docs.mjs";
+import { readHeld, writeAll } from "../../scripts/package-docs.mjs";
 
 /** Every file under `dir`, relative, with its text. */
 function tree(dir: string): Record<string, string> {
@@ -29,6 +29,25 @@ function tree(dir: string): Record<string, string> {
   }
   return out;
 }
+
+describe("readHeld", () => {
+  it("skips a held file that is not in the commit and keeps the rest", () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, "log").mockImplementation((message?: unknown) => {
+      lines.push(String(message));
+    });
+    const show = (path: string) => {
+      if (path === "gone.md") throw new Error("exists on disk, but not in 'abc'");
+      return "kept";
+    };
+    try {
+      expect(readHeld({ repo: "smk762/argus-mint", held: ["gone.md", "keep.md"] }, show)).toEqual({ "keep.md": "kept" });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(lines.join("\n")).toContain("smk762/argus-mint gone.md is listed as held but is not in this commit");
+  });
+});
 
 describe("docs:pull's write (writeAll)", () => {
   let root: string;
