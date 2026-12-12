@@ -309,6 +309,9 @@ function svgText(data, depth) {
     const even = Buffer.from(data.subarray(0, data.length - (data.length % 2)));
     source = even.swap16().toString("utf16le");
   } else source = data.toString("utf8");
+  // A raster file renamed .svg decodes as noise and never throws, so the caller
+  // would not fall back to a full scan. Only real markup is SVG.
+  if (!source.replace(/^\uFEFF/, "").trimStart().startsWith("<")) throw new Malformed("SVG input is not XML");
   const embedded = [];
   if (depth < 4) {
     for (const m of source.matchAll(/data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)/gi)) {
@@ -323,9 +326,12 @@ function svgText(data, depth) {
  * The text an image file carries, for the gate: an SVG's source (see svgText), a PNG's,
  * JPEG's or WebP's metadata (EXIF, XMP, comments, text and unknown chunks, and
  * anything after the image's end). Any other format, or one whose structure
- * does not parse (truncated, a bad length, a missing end marker), gives every
- * printable run in the file and in every zlib or gzip stream in it, so the gate
- * fails closed rather than passing an image it cannot read, compressed text included.
+ * does not parse (truncated, a bad length, a missing end marker, or a `.svg`
+ * that is not markup), gives every printable run in the file and in every zlib
+ * or gzip stream in it, so the gate fails closed rather than passing an image
+ * it cannot read, compressed text included. The raster signatures are checked
+ * before the file name, so a PNG, JPEG or WebP named `.svg` is still read as
+ * that format.
  * @param {string} path
  * @param {Buffer} data
  * @param {number} [depth] how many SVGs deep this image is embedded
@@ -334,10 +340,10 @@ function svgText(data, depth) {
 export function imageText(path, data, depth = 0) {
   const ext = path.toLowerCase().split(".").pop();
   try {
-    if (ext === "svg" || ext === "svgz") return svgText(data, depth);
     if (data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return pngText(data);
     if (data[0] === 0xff && data[1] === 0xd8) return jpegText(data);
     if (data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP") return webpText(data);
+    if (ext === "svg" || ext === "svgz") return svgText(data, depth);
   } catch {
     // A truncated or malformed file (Malformed, or a read past the end): scan all of it.
   }
