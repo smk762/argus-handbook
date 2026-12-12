@@ -241,7 +241,35 @@ export const BRANCH = "dev";
  */
 export const ADR_DIR = "docs/adr";
 export const ADR_INDEX = `${ADR_DIR}/README.md`;
-const ADR_FILE = /^docs\/adr\/(\d{4})-[a-z0-9-]+\.md$/;
+// Lowercase letters include non-ASCII (`0003-café.md`). `ls-tree` quotes those names unless `-z` is set.
+const ADR_FILE = /^docs\/adr\/(\d{4})-[\p{Ll}0-9-]+\.md$/u;
+
+/**
+ * A path as `git ls-tree --name-only` prints it. With `core.quotePath` (the default) a non-ASCII
+ * name arrives wrapped in quotes with C escapes (`\303\251`); `-z` output is the path itself.
+ * @param {string} path
+ */
+function gitListedPath(path) {
+  if (!path.startsWith('"') || !path.endsWith('"')) return path;
+  const body = path.slice(1, -1);
+  const bytes = [];
+  for (let i = 0; i < body.length; i++) {
+    if (body[i] !== "\\") {
+      bytes.push(body.charCodeAt(i));
+      continue;
+    }
+    const next = body[i + 1];
+    if (next >= "0" && next <= "7") {
+      bytes.push(Number.parseInt(body.slice(i + 1, i + 4), 8));
+      i += 3;
+      continue;
+    }
+    const simple = { a: 7, b: 8, f: 12, n: 10, r: 13, t: 9, v: 11, "\\": 92, '"': 34 };
+    bytes.push(simple[next] ?? next.charCodeAt(0));
+    i += 1;
+  }
+  return Buffer.from(bytes).toString("utf8");
+}
 
 /** The ADR's number from its file name (`docs/adr/0003-x.md` -> 3), or null for any other file (the index and the template included). */
 export function adrNumber(file) {
@@ -257,8 +285,9 @@ export const isAdrFile = (file) => file === ADR_INDEX || adrNumber(file) !== nul
  * number. None without the index (ADR-0001 requires one, and it is the section's landing page).
  */
 export function adrFiles(paths) {
-  if (!paths.includes(ADR_INDEX)) return [];
-  const records = paths.filter((path) => adrNumber(path) !== null).sort((a, b) => adrNumber(a) - adrNumber(b) || a.localeCompare(b));
+  const names = paths.map(gitListedPath);
+  if (!names.includes(ADR_INDEX)) return [];
+  const records = names.filter((path) => adrNumber(path) !== null).sort((a, b) => adrNumber(a) - adrNumber(b) || a.localeCompare(b));
   return [ADR_INDEX, ...records];
 }
 

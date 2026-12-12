@@ -70,7 +70,8 @@ async function fetchPackage(pkg) {
     const version = versionAt(git, commit);
     const show = (path) => git("show", `${commit}:${path}`);
     // The allowlist, then the ADRs the commit has (the index and the numbered records, see adrFiles).
-    const listed = git("ls-tree", "--name-only", commit, "--", `${ADR_DIR}/`).toString().split("\n").filter(Boolean);
+    // `-z` keeps a non-ASCII name unquoted. Without it, core.quotePath wraps the path and adrFiles misses it.
+    const listed = git("ls-tree", "-z", "--name-only", commit, "--", `${ADR_DIR}/`).toString().split("\0").filter(Boolean);
     const adrs = adrFiles(listed);
     if (adrs.length === 0 && listed.some((path) => isAdrFile(path))) console.log(`${pkg.repo}: ${ADR_DIR}/ has records but no README.md index, so none are imported`);
     const docs = Object.fromEntries([...pkg.docs, ...adrs].map((path) => [path, show(path).toString()]));
