@@ -10,6 +10,8 @@ import { HOME_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 const NOTES: Record<string, string> = {
   "/": "what the suite is, and where each package's docs are",
   "/setup": "the external services the packages depend on, and which package uses which",
+  "/setup/lora-curation":
+    "end-to-end Python LoRA dataset curation, deduplication, captioning, trainer configs (kohya_ss, OneTrainer, diffusers) and evaluation",
   "/packages": "every package, with the commit its docs were imported at",
   ...Object.fromEntries(SERVICES.map((service) => [serviceHref(service.id), service.summary])),
 };

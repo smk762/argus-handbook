@@ -1,0 +1,209 @@
+import { pageMetadata } from "@/lib/pageMeta";
+
+export const metadata = pageMetadata({
+  title: "LoRA dataset curation",
+  path: "/setup/lora-curation/",
+  description:
+    "Open-source Python pipeline for LoRA dataset curation, near-duplicate removal, structured captioning, training configs (kohya_ss, OneTrainer, diffusers) and post-training evaluation for SDXL, Flux and SD3.",
+});
+
+# LoRA dataset curation
+
+Building a LoRA training set in Python usually splits across unrelated scripts:
+one tool for deduplication, another for face clustering, a third for captions,
+a hand-edited trainer config, and eye-balling a sample grid afterwards. The
+Argus suite splits those steps into four separate open-source Python packages
+that share one manifest and one taxonomy:
+
+```
+argus-curator  ->  argus-lens  ->  argus-forge  ->  your trainer  ->  argus-proof
+curate/dedup        caption         configs          LoRA              evaluate
+```
+
+- [**argus-curator**](/packages/curator) scores image quality, removes
+  near-duplicates, clusters faces and filters by pose, age, scene, garment or
+  moderation policy, writing `manifest.jsonl` with a `keep_reason` for every
+  exclusion.
+- [**argus-lens**](/packages/lens) turns raw tagger and vision-model output
+  into token-budgeted training captions (`.txt` sidecars) for SDXL, Flux and
+  SD3.
+- [**argus-forge**](/packages/forge) reads the curator export and emits
+  ready-to-run training configs for **kohya_ss**, **OneTrainer** and
+  **diffusers**.
+- [**argus-proof**](/packages/proof) generates sample grids from the trained
+  LoRA and scores them against held-out references so you can pick a checkpoint
+  on numbers rather than guesses.
+
+Upstream, [**argus-quarry**](/packages/quarry) acquires public-domain and CC0
+images with provenance when you are starting from Wikimedia Commons or similar
+sources. Every package also runs standalone from Python, the CLI, or HTTP.
+
+## One shared TargetProfile
+
+Curator, lens and forge share `TargetProfile` from
+[argus-cortex](/packages/cortex) (`argus_cortex.taxonomy`), so a manifest
+exported by curator is captioned by lens and sized by forge with no remapping:
+
+```python
+from argus_curator import TargetProfile
+
+TargetProfile(
+    target_style="photo",        # "photo" | "anime"
+    target_backend="sdxl",       # "sdxl" | "flux-dev-1" | ...
+    checkpoint=None,
+    target_category="identity",  # identity | wardrobe | pose_composition | setting | concept
+)
+```
+
+`target_category` drives scoring weights in curator, which caption buckets lens
+keeps or drops, and the step budget, learning rate and network size forge
+recommends.
+
+## 1. Curate, deduplicate and filter with argus-curator
+
+Install the CLI and face stack (add `[gpu]` for `onnxruntime-gpu`):
+
+```bash
+pip install "argus-curator[cli,faces]"
+```
+
+A scan reads the source folder without modifying originals. It computes
+training-suitability quality scores, groups near-duplicates by perceptual hash
+(keeping the best representative and reporting the rest), and optionally runs
+InsightFace (`buffalo_l`) identity clustering, head-pose estimation, MiVOLO age
+and gender, Places365 scenes, Fashionpedia garments,
+[body pose](/setup/body-pose) via [argus-puppet](/packages/puppet), and
+[moderation](/setup/moderation) via NudeNet, EraX-NSFW and SingGuard.
+
+```bash
+# Inspect the score distribution before picking a cutoff
+argus-curator scan /data/images --csv report.csv
+
+# Identity dataset: cluster faces, keep 0.65+ keepers, preserve folder layout
+argus-curator scan /data/images \
+    --target-category identity --faces --device cuda \
+    --min-score 0.65 --copy-to /data/curated
+
+# Export selected face clusters, capped to a diverse 200 images
+argus-curator scan /data/images --faces \
+    --face-clusters face_1,face_2 --max-keep 200 --copy-to /data/curated
+
+# Keep frontal and three-quarter head poses only
+argus-curator scan /data/images --faces \
+    --pose frontal,three_quarter --copy-to /data/curated
+```
+
+Export writes `manifest.jsonl` beside the copied or symlinked images, carrying
+the `TargetProfile`, exported path, primary face measurements and optional pose
+cluster. Every excluded file keeps its `keep_reason` in the scan report. See
+[argus-curator](/packages/curator) and the [Cull demo](https://cull.dragonhound.dev/).
+
+## 2. Caption the curated set with argus-lens
+
+Install the CLI with local models, or `[openai]` for cloud and self-hosted
+OpenAI-compatible servers (Ollama, vLLM, LM Studio):
+
+```bash
+pip install "argus-lens[cli,local]"
+argus-lens caption /data/curated --backend hybrid --format txt
+```
+
+Local backends cover **WD14**, **RAM++**, **Florence-2** and **BLIP-2**, plus
+hybrids that pair a tagger with a prose model (`hybrid:ram+florence2`). Every
+backend's output runs through the same six-step assembly pipeline:
+
+1. **Classify** tags and prose clauses into buckets (identity, wardrobe, pose
+   and composition, setting, lighting, action).
+2. **Filter** prose that repeats over 50% of the tags, filler openers ("The
+   image shows..."), and rating or meta noise.
+3. **Specialise** by variant: `training` leaves out identity traits so the LoRA
+   learns them from pixels rather than fighting the base model's prior, while
+   `zeroshot` puts identity first.
+4. **Budget** to the target encoder's token limit: **60 CLIP tokens** for SDXL,
+   **200 T5 tokens** for Flux and SD3.
+5. **Diversify** across the dataset with omission cycles so a concept is not
+   tied to one phrasing.
+6. **Enrich** remaining budget with compound nouns found only in prose.
+
+Every removed phrase and compaction note is recorded on the result so captions
+can be audited. Optional reconciliation verifies disputed colours, posture
+(via [argus-puppet](/packages/puppet)), headcount or OCR text before writing
+`.txt` sidecars. When running over HTTP, curator can POST `manifest.jsonl`
+straight to lens by setting `caption_url` on the export request (gated by
+`CURATOR_CAPTION_ALLOWED_HOSTS`). See [argus-lens](/packages/lens) and the
+[Lightbox demo](https://lightbox.dragonhound.dev/).
+
+## 3. Generate trainer configs with argus-forge
+
+Install the CLI:
+
+```bash
+uv pip install "argus-forge[cli]"
+```
+
+Point forge at the curator export directory. It validates `manifest.jsonl`,
+collects `.txt` sidecars next to the exported images, warns on basename
+collisions or dominant body poses (75% or more of at least 10 posed images in
+one cluster), and emits one subset per directory so structure-preserving
+exports work with kohya_ss's non-recursive glob.
+
+| Trainer | Emitted files | Notes |
+|---|---|---|
+| `kohya` (**kohya_ss**) | `dataset.toml`, `config.toml`, `train.sh` | Targets `sdxl_train_network.py`; also runnable via `ghcr.io/smk762/argus-forge:latest-train` |
+| `onetrainer` (**OneTrainer**) | `concepts.json`, partial `config.json` | Load in OneTrainer's UI |
+| `diffusers` (**Hugging Face diffusers**) | `metadata.jsonl` (imagefolder), `train.sh` | Targets `train_text_to_image_lora_sdxl.py` |
+
+```bash
+# Inspect dataset counts, captions and suggested sizing
+argus-forge inspect /data/curated
+
+# Emit kohya_ss configs (or -t onetrainer / -t diffusers)
+argus-forge config /data/curated --trainer kohya --trigger "zxq person"
+
+# Preview without writing files
+argus-forge config /data/curated -t diffusers --dry-run
+
+# Run the forged kohya train.sh against a local sd-scripts checkout
+argus-forge run /data/curated --trainer kohya --env SD_SCRIPTS_DIR=/opt/sd-scripts
+```
+
+See [argus-forge](/packages/forge), [Trainers](/setup/services/trainers), and
+the browser-side sizing calculator in
+[Studio /forge](https://studio.dragonhound.dev/forge/).
+
+## 4. Evaluate checkpoints with argus-proof
+
+Install the CLI with the scorer stack (`torch`, `insightface`, `transformers`,
+`pyiqa`):
+
+```bash
+uv pip install "argus-proof[cli,score]"
+```
+
+Keep a held-out reference folder separate from the training set (proof checks
+SHA256 and pHash and refuses references that overlap training images). Proof
+generates sample grids through [ComfyUI](/setup/services/comfyui) for **SDXL**
+and **Flux** checkpoints, pinning every checkpoint, LoRA, VAE and text encoder
+by SHA256 in `RunManifest`, then scores each checkpoint:
+
+- **ArcFace `identity`** for `identity` LoRAs,
+- **DINOv2 `likeness`** whole-image embedding cosine for non-human, masked or
+  scene subjects,
+- **`clip_score`**, **`aesthetic`**, NudeNet **`safety`**, pHash diversity, and
+  optional [body-pose](/setup/body-pose) diversity and copying checks.
+
+```bash
+# Generate a sample grid from a trained LoRA using the export's captions
+argus-proof run subject.safetensors /data/curated \
+    --checkpoint sdxl_base.safetensors --seed 1 --seed 2 --seed 3 --out runs
+
+# Score the run against held-out references
+argus-proof score runs/proof-l00-w00-p000 --references /data/holdout
+
+# Print the digest
+argus-proof report proof-l00-w00-p000
+```
+
+See [argus-proof](/packages/proof) and the
+[Proof demo](https://proof.dragonhound.dev/), which replays 144 scored images
+across five checkpoints of one synthetic character plus a no-LoRA baseline.

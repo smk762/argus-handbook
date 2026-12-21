@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 
 import "./globals.css";
 import { DocsBreadcrumb } from "@/components/docs/DocsBreadcrumb";
+import { DocsJsonLd } from "@/components/docs/DocsJsonLd";
 import { DocsPager } from "@/components/docs/DocsPager";
 import { DocsSidebar } from "@/components/docs/DocsSidebar";
 import { DocsToc } from "@/components/docs/DocsToc";
@@ -70,6 +71,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                   <DocsSidebar />
                 </div>
               </details>
+              <DocsJsonLd />
               <DocsBreadcrumb />
               <article className="max-w-3xl">{children}</article>
               <DocsPager />

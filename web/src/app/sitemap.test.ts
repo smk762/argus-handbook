@@ -4,9 +4,9 @@ import { relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { PACKAGE_DOCS, packageHref, subPages } from "@/lib/packageDocs";
+import { robotsTxt } from "@/lib/robots";
 import { SITE_URL } from "@/lib/site";
 
-import robots from "./robots";
 import sitemap from "./sitemap";
 
 /** Every route the export writes, from the files: each static page.mdx/page.tsx, and the package routes it generates. */
@@ -33,7 +33,9 @@ describe("the sitemap", () => {
     for (const url of urls) expect(url.startsWith(`${SITE_URL}/`), url).toBe(true);
   });
 
-  it("is named in robots.txt", () => {
-    expect(robots().sitemap).toBe(`${SITE_URL}/sitemap.xml`);
+  it("is named in robots.txt and welcomes crawlers with Content-Signal", () => {
+    const text = robotsTxt();
+    expect(text).toContain(`Sitemap: ${SITE_URL}/sitemap.xml`);
+    expect(text).toContain("Content-Signal: search=yes, ai-input=yes, ai-train=yes");
   });
 });

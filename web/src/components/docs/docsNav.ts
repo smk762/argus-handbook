@@ -30,6 +30,7 @@ export const DOCS_NAV: DocsNavSection[] = [
     title: "Setup and services",
     items: [
       { href: "/setup", label: "Overview" },
+      { href: "/setup/lora-curation", label: "LoRA dataset curation" },
       { href: "/setup/moderation", label: "Moderation" },
       { href: "/setup/body-pose", label: "Body pose" },
       { href: "/setup/which-services", label: "What to run for which UI" },
