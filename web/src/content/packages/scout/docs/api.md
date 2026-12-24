@@ -16,13 +16,13 @@ Nothing on the API moves a recommendation past `approved` except a person record
 | POST | `/api/recommendations/{id}/reject` | server token | The same body, without `standing`. The reason feeds rejection memory and the briefings. Proposed only. |
 | POST | `/api/recommendations/{id}/deployed` | server token | Body `{"by": "<NAME>", "note": "...", "revision": <N>}`. You carried an approved recommendation out; scout records it (approved only, at the `revision` you viewed) and then watches whether its signal cleared (see [After deploy](#after-deploy)). |
 | DELETE | `/api/approvals/rules/{rule_id}` | server token | Body `{"by": "<NAME>"}`. Deletes a **runtime** standing rule. 409 for a file rule (edit the approvals file), 404 unknown. |
-| POST | `/api/reports` | server token | Body `{"kind": "morning"\|"evening"\|"status", "deliver": true, "no_llm": false}`. Write a report now, store it and (unless `deliver: false`) send it to the channels. Returns the report plus `delivered` and `delivery`. 409 while a report of that kind is being written. See [On-request reports](#on-request-reports). |
+| POST | `/api/reports` | server token | Body `{"kind": "morning"\|"evening"\|"status"\|"suite", "deliver": true, "no_llm": false}`. Write a report now, store it and (unless `deliver: false`) send it to the channels. Returns the report plus `delivered` and `delivery`. 409 while a report of that kind is being written. For `suite`: 409 with no `suite_status` source configured, 503 when Prometheus can't answer. See [On-request reports](#on-request-reports). |
 | POST | `/api/reports/{id}/deliver` | server token | Body `{"force": false, "channels": null}`. Send a stored report, as `argus-scout deliver`: a channel that already has it says `duplicate` unless `force`; `channels` names a subset. 404 unknown report, 409 no channels configured, 422 an unknown channel name. |
 | GET | `/api/events` | read auth | Open events, grouped by fingerprint |
 | GET | `/api/recommendations` | read auth | Recommendations, oldest first, each with its `revision`. `?status=proposed` (repeatable), `?limit=` (1-500, default 100). |
 | GET | `/api/recommendations/{id}` | read auth | One recommendation with its `revision` and transition history; `approved_by_rule` names the standing rule that approved it, if one did; `verification` is the watch after deploy, or null |
 | GET | `/api/approvals/rules` | read auth | Every standing rule: `origin` `file` (the approvals file) or `api` (created at runtime), `expires_at`, `expired`, and for a runtime rule `created_by` |
-| GET | `/api/reports` | read auth | Stored reports, newest first. `?kind=morning`, `?limit=` (1-200, default 20). |
+| GET | `/api/reports` | read auth | Stored reports, newest first. `?kind=` any of the four kinds (`?kind=suite`), `?limit=` (1-200, default 20). |
 | GET | `/api/reports/{id}` | read auth | One report (`id` is an integer). 404 when there is none. |
 | GET | `/api/reports/latest` | read auth | The newest report; `?kind=morning` for the newest of one kind. 404 when there is none. |
 | GET | `/api/policy/explain` | read auth | The effective heartbeat policy and what decides each open item now |
@@ -97,7 +97,7 @@ rule from the recommendation being approved. Its fields are what
 |---|---|---|
 | `scope` | yes | `analyzer`: matching proposals from this analyzer until the rule is deleted (or until `until`, if given). `until`: the same, but `until` is required. A one-off is a plain approve: omit `standing`. |
 | `until` | for `scope: until` | When the rule expires: an ISO 8601 time with a UTC offset, in the future. |
-| `title_pattern` | no | A regex (case-insensitive, up to 200 characters) the title must contain. Without it the rule matches this recommendation's title exactly (after normalising case and punctuation). |
+| `title_pattern` | no | A regex (case-insensitive, up to 200 characters) the title must contain. A static AST check (`approvals.check_pattern`) refuses patterns that can backtrack exponentially — variable repeats nested inside repeats, like `(a+)+`, and alternations with overlapping prefixes inside repeats, like `(a|aa)+` — with 422. That check is a shape heuristic, not a complete ReDoS check. Matching is capped by a time budget (`approvals.pattern_search`): a search that overruns is abandoned and does not match, so a pattern cannot stall the analysis cycle. The budget limits runtime cost; patterns are also capped at 200 characters. Without it the rule matches this recommendation's title exactly (after normalising case and punctuation). |
 | `max_impact` | no | `low` or `medium`; defaults to this recommendation's impact. `high` is never allowed. |
 
 The rule also takes the recommendation's analyzer and confidence (a proposal must be at least as confident), and
@@ -250,20 +250,25 @@ one of these:
   it by IP, `localhost`, or a name listed in `server.trusted_hosts`, so a DNS-rebinding page can't read it. Writes
   stay behind the token whatever `read_auth` says. Remember this opens every read route (`/api/*` GETs too) to
   whoever can reach the port, so don't do it on a network you don't control.
-- **A reverse proxy that adds the header.** Keep `read_auth: true`, keep scout on loopback, and put a proxy in front
-  that authenticates the person or device its own way (its login, client certificates, an allowlist) and adds
-  `Authorization: Bearer <TOKEN>` to requests it forwards to `/wall`. List the name the proxy forwards in
-  `server.trusted_hosts` if it passes `Host` through. Forward only `GET /wall` (and whatever else the kiosk needs),
-  not the write routes, so the proxy's users can't approve or ack with the token it holds. For example, with
-  nginx:
+- **A reverse proxy that holds no token.** Keep scout on loopback with `read_auth: false`, so only processes on
+  its host can reach it (which is host access already), and put a proxy on that host in front that authenticates
+  the person or device its own way (its login, client certificates, an allowlist) and forwards only `GET /wall`.
+  The proxy needs no credential, so there's no token in its config to leak. List the name the proxy forwards in
+  `server.trusted_hosts` if it passes `Host` through. For example, with nginx:
 
   ```nginx
   location = /wall {
       limit_except GET { deny all; }
       proxy_pass http://127.0.0.1:8400;
-      proxy_set_header Authorization "Bearer <TOKEN>";
   }
   ```
+
+  If `read_auth` has to stay on (other users share scout's host), the proxy must add
+  `Authorization: Bearer <TOKEN>` itself, and that is the **server token, which also authorizes every write**
+  (approve, reject, ack, deployed, rule delete, report creation): scout has no read-only token. Only the exact
+  `location = /wall` with `limit_except GET` keeps the proxy's users from writing, so never widen that block, and
+  keep the token out of any file more people can read than could already reach scout: in nginx, an `include`d file
+  readable only by root, not the main config. Never put the token in a kiosk's own config.
 
 ## `/api/policy/explain`
 
@@ -286,14 +291,14 @@ Read from the store and the policy files at scrape time, so the values survive r
 | `scout_tariff_rate` | gauge | `plan`, `period`, `currency`, `unit` | The active rate, in the currency's minor unit |
 | `scout_tariff_next_change_seconds` | gauge | `next_period` | Seconds until the next period |
 | `scout_recommendations` | gauge | `status` | Recommendations in each status |
-| `scout_approvals_total` | counter | `source` | Approvals in the audit trail, `manual` or `standing` |
+| `scout_approvals_total` | counter | `source` | Approvals in the audit trail, `manual` or `standing` (never pruned; monotonic across restarts) |
 | `scout_inbox_open_events` | gauge | `severity` | Open (unacked, unexpired) status events |
-| `scout_job_runs_total` | counter | `job_name` | Scheduler job runs |
-| `scout_job_errors_total` | counter | `job_name` | Runs that raised |
+| `scout_job_runs_total` | counter | `job_name` | Scheduler job runs recorded in the store (never pruned; monotonic across restarts) |
+| `scout_job_errors_total` | counter | `job_name` | Runs that raised, recorded in the store (never pruned; monotonic across restarts) |
 | `scout_job_last_success_timestamp_seconds` | gauge | `job_name` | When a job last finished cleanly |
 | `scout_job_running` | gauge | `job_name` | 1 while a job runs |
-| `scout_deliveries_total` | counter | `channel`, `result` | Delivery attempts, `sent` or `failed` |
-| `scout_reports_total` | counter | `kind`, `path`, `fallback_reason` | Reports in the store: `path` is `llm` or `template`, `fallback_reason` why the template was used (empty for the model). Pruned reports drop out |
+| `scout_deliveries` | gauge | `channel`, `result` | Delivery attempts currently in the store, `sent` or `failed`. Pruned rows drop out |
+| `scout_reports` | gauge | `kind`, `path`, `fallback_reason` | Reports currently in the store: `path` is `llm` or `template`, `fallback_reason` why the template was used (empty for the model). Pruned reports drop out |
 | `scout_signal_rule_up` | gauge | `rule` | From the last analysis cycle: 1 if Prometheus answered the rule, 0 if it is unknown (an outage, a failed query, a tariff rule with no usable tariff) |
 | `scout_signal_rule_hits` | gauge | `rule` | Instances of an answered rule holding past its `for:` in the last cycle. An unknown rule has no sample here, never a 0 |
 

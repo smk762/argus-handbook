@@ -44,14 +44,24 @@ which is affected by GHSA-63cw-57p8-fm3p, fixed only in torch 2.10; Qwen's one-c
 - Storage keeps `voice_clones/<id>/prompt.pt`, written only by the server; download converts it to safetensors (#20,
   #42).
 - Enforced by `engines/miso/test_clone_pipeline.py::CloneArchiveSafetyTest` (#20), `engines/xtts/tests/test_clone_archive.py`
-  and Qwen's `test_clones.py` (#42), which check that no unpickler is reached.
+  and Qwen's `test_clones.py` (#42), which check that no unpickler is reached. Those cover the upload path
+  (`/clones/import`) only.
+- The stored `prompt.pt` is still a pickle, read on synthesis and on download. Its tests check a different and
+  weaker thing, that the read is `torch.load(weights_only=True)` and that a pickle with a payload is refused
+  without running it: `engines/miso/test_clone_id_safety.py::CloneIdSafetyTest::test_load_clone_uses_weights_only`,
+  `engines/xtts/tests/test_xtts_server.py::test_load_prompt_refuses_pickle_payload`, and Qwen's `test_clones.py`
+  (its stand-in `torch.load` asserts `weights_only`). No test shows a stored pickle is safe against the bypasses
+  option 2 was rejected for; see Consequences.
 
 ## Consequences
 
 - Good: no import path runs a pickle from an upload on any engine.
 - Bad: archives exported before these changes no longer import; they must be downloaded again from a current engine
   (#20, #42).
-- Bad: stored clones are still pickles, loaded with `weights_only=True`; only the server writes them (#20).
+- Bad: stored clones are still pickles, loaded with `weights_only=True`; only the server writes them (#20). That
+  holds for clones imported before this change too: every released import (0.1.0 on) loaded the upload and stored
+  `torch.save` of the validated tensors, never the uploaded bytes. A hostile archive could run code at import time
+  then, but it left no pickle of its own in storage for a later load to run.
 
 ## When to revisit
 
