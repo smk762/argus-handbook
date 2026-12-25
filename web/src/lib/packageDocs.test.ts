@@ -253,7 +253,8 @@ describe("the imported pages", () => {
 
   it("drop the title heading", () => {
     for (const [pkg, page] of allPages) {
-      const markup = renderToStaticMarkup(createElement(PackageSubPage, { pkg, page }));
+      // The markup rendered once above: rendering every page again ran past the test timeout (#85).
+      const markup = rendered.get(packageHref(pkg.short, page.slug))!;
       expect(markup.match(/<h1/g)?.length, `${pkg.short}/${page.file}`).toBe(1);
     }
   });
