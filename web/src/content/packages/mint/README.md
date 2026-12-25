@@ -156,7 +156,7 @@ argus-mint serve --host 127.0.0.1 --port 8108 --cors http://localhost:3108   # d
 | `POST /drafts/{id}/review` | moderator by token, owner by signed challenge |
 | `POST /drafts/{id}/publish` | pin and sign an approved draft, a card or a teaser (moderator token) |
 | `GET /posts/ready`, `POST /drafts/{id}/posted` | approved teasers to post, and recording a post (poster or moderator token), [docs/projects.md](docs/projects.md#posting) |
-| `POST /drafts/{id}/edit` | the owner changes the card's text or style, with the signed edit challenge (`message`, `signature`) and the same `name`, `bio`, `texts` and `style` it was issued for; any difference is refused. Works on a rejected draft too, not on a published one. The card is redrawn on the same art and needs both approvals again. The moderator only approves or rejects |
+| `POST /drafts/{id}/edit` | the owner changes the card's text or style, with the signed edit challenge (`message`, `signature`) and the same `name`, `bio`, `texts` and `style` it was issued for; any difference is refused. A rejection closes that image; an edit draws a new image and both reviewers see it afresh, including on a rejected draft. Not on a published one. The moderator only approves or rejects |
 | `POST /frames/{id}/{version}/layout`, `GET /frames/{id}/{version}/fonts/…` | where each line of text goes, and the frame's fonts, so a browser can preview a restyled card as SVG before it is baked |
 | `GET /library`, `GET /library/{id}/image[?thumb=w]` | pre-rendered portraits; `POST /drafts` with `library: <id>` makes a card from one without a GPU |
 | `POST /samples`, `GET /samples[/{id}]` | sample cards of a template, frame and bio (any status) for their reviewer, as background jobs; local only (moderator token) |
@@ -203,7 +203,7 @@ The browser previews a restyle as SVG from `/layout` and the fonts, using the sa
 - **Files:** `DRAFTS_DIR`, `SAMPLES_DIR`, `LIBRARY_DIR`, `TEMPLATES_DIR`, `FRAMES_DIR`, `BIOS_DIR`, `PROJECTS_DIR` (teaser projects, [docs/projects.md](docs/projects.md)), `BACKGROUNDS_DIR` (their rendered scene backgrounds), `ANCHORS_DIR` (each project's anchors of posted teasers, for `argus-mint teasers anchor` and `export`), `TRAINING_DIR` (identity training records and candidates).
 - **Other Argus services** (`DARKROOM_URL`, and `CURATOR_URL`, `LENS_URL`, `FORGE_URL`, `PROOF_URL` below) are looked up with argus-cortex's `peers`: `ARGUS_MINT_<PEER>_URL` first, then the suite-wide `ARGUS_<PEER>_URL` (`ARGUS_DARKROOM_URL`), each from the environment and then the suite file (`~/.config/argus/suite.env`, mode 600, `python -m argus_cortex.settings --init`; in the container `/etc/argus/suite.env`, which compose mounts: `python -m argus_cortex.settings --container`), where the GPU broker's URL and token can live too. `off` leaves one unconfigured, and a value that is not an `http(s)` URL stops startup.
 - **Backends:** `DARKROOM_URL`, `POLICY` (darkroom's enforcing policy, default `default`, the SFW one), `WRITER_URL` (an Ollama; a GPU lease's node replaces it), `WRITER_KEY` (its bearer token, sent only to that URL), `IPFS_API`.
-- **Identity training** ([docs/projects.md](docs/projects.md#training-an-identity)): `CURATOR_URL`, `LENS_URL`, `FORGE_URL`, `PROOF_URL`, plus `TRAINING_EXPORTS_DIR` (the exports volume curator, forge and proof share, as argus-mint sees it) and `LORAS_DIR` (the LoRA directory darkroom and proof load from). All six set, with darkroom and the moderator token, turn on `capabilities.identity_training`. `PROOF_URL` alone turns on `capabilities.identity_check`: each embodied teaser is scored against its identity's references.
+- **Identity training** ([docs/projects.md](docs/projects.md#training-an-identity)): `CURATOR_URL`, `LENS_URL`, `FORGE_URL`, `PROOF_URL`, plus `TRAINING_EXPORTS_DIR` (the exports volume curator, forge and proof share, as argus-mint sees it) and `LORAS_DIR` (the LoRA directory darkroom and proof load from). Lens's API token is the suite-wide `ARGUS_LENS_API_TOKEN` (argus-cortex ADR-0012), read after mint's own `LENS_TOKEN` and the older `LENS_API_TOKEN`, each from the environment and then the suite file: mint sends it as a bearer header to lens and to no other service, and a lens bound anywhere but loopback refuses captions without it. Proof is sent its own the same way (`PROOF_API_TOKEN`, else the suite-wide `ARGUS_PROOF_API_TOKEN`): once proof has a token set, it refuses to score or run without it. Curator and forge are sent `ARGUS_CURATOR_API_TOKEN` and `ARGUS_FORGE_API_TOKEN` when set. No token (nor `WRITER_KEY`) goes over plain `http://` to a host that is neither loopback nor in `ARGUS_PLAIN_HTTP_KEY_HOSTS`: use the peer's `https://` URL, or list a host on a network you trust. All six set, with darkroom and the moderator token, turn on `capabilities.identity_training`. `PROOF_URL` alone turns on `capabilities.identity_check`: each embodied teaser is scored against its identity's references.
 - **Signing:** `ACCOUNT` plus `KEYSTORE_PASSWORD_FILE`, or `SIGNER_KEY`. Keystores are looked up in `KEYSTORE_DIR` (default `~/.foundry/keystores`).
 - **Chain and metadata:** `NETWORK`, `CARD`, `CONSUMER` (the consumer named in card metadata, default `argus-mint`), `VOUCHER_TTL` (seconds a signed voucher stays valid, default 3600).
 - **Access:** `MODERATOR_TOKEN`, `POSTER_TOKEN` (argus-herald's: records posts of approved teasers and nothing else), `SIWE_DOMAIN` (the UI's host, as wallets show it), `SIWE_URI` (the URI in the sign-in message, default `https://<SIWE_DOMAIN>`), `CORS_ORIGINS`, `READ_ONLY`.
@@ -245,14 +245,14 @@ make verifier-install
 node demo/base-sepolia/verify.mjs          # each record checks out; a changed one is rejected
 ```
 
-To check the card, read `tokenURI(1)` and `contentHashOf(1)` from the Card and fetch the metadata from IPFS. Then confirm `keccak256(canonical({image, provenance}))` equals the on-chain `contentHash`:
+To check the card, read `tokenURI(1)` and `contentHashOf(1)` from the Card and fetch the metadata from IPFS. `content_hash(doc)` projects the full metadata document to `{image, provenance}` and checks `keccak256(canonical({"image": doc["image"], "provenance": doc["provenance"]}))` against the on-chain `contentHash`:
 
 ```python
 from argus_mint import chain
 from argus_mint.metadata import content_hash
 card = chain.contract(chain.connect("base-sepolia"), "Card", "0xCAa3573b5550870A5e15C47c650b8700D70a8fA7")
 # doc = the JSON at card.functions.tokenURI(1).call()
-assert content_hash(doc) == bytes(card.functions.contentHashOf(1).call())
+assert content_hash(doc) == bytes(card.functions.contentHashOf(1).call())  # hashes only {image, provenance}
 ```
 
 ## Demo on Base mainnet (pre-review)

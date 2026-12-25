@@ -72,7 +72,7 @@ argus-herald ui
 
 That listens on `http://127.0.0.1:8787/`. Drafts are grouped by release. You can edit the text, approve or reject it, and publish from the same page. Saving an edit puts the draft back to pending. For X, Publish shows **Open in X** and **Copy text**. For Patreon, it shows the title and HTML to paste. After posting, paste the post's URL and press “I published this on …”. A post confirmed without a URL can have one added later from the same page.
 
-Set `ARGUS_HERALD_UI_TOKEN` when the UI is reachable beyond your own machine. Docker’s review service listens inside the container on all interfaces and publishes only `127.0.0.1:8787` on the host, so it requires that token. `ARGUS_HERALD_UI_URL` is included in the optional review webhook and printed after `poll` when new drafts appear.
+Without `ARGUS_HERALD_UI_TOKEN`, the UI answers only requests addressed to `127.0.0.1`, `localhost` or `::1` (or the host in `ARGUS_HERALD_UI_URL`), and every form carries a CSRF token. A web page open in your browser therefore can't approve or publish through it, even one whose domain is made to resolve to your machine. Anyone with an account on the machine can still use it. Set the token on a shared machine, and whenever the UI is reachable beyond your own machine. Docker’s review service listens inside the container on all interfaces and publishes only `127.0.0.1:8787` on the host, so it requires that token. `ARGUS_HERALD_UI_URL` is included in the optional review webhook and printed after `poll` when new drafts appear.
 
 The same actions are available from the shell:
 
@@ -84,6 +84,7 @@ argus-herald edit 1        # $EDITOR; the draft returns to pending
 argus-herald approve 1
 argus-herald publish 1
 argus-herald publish --approved --dry-run
+argus-herald publish 1 --retry-unknown  # only after checking that a failed post isn't out
 argus-herald confirm 1 --url https://x.com/<user>/status/<id>   # after a manual post
 argus-herald baseline      # mark every current version seen, without drafting
 argus-herald reset --reject-pending [--before 2026-11-15] [--yes]
@@ -104,7 +105,7 @@ github:
   include_prereleases: true   # collected into digests, never drafted on their own
 ```
 
-Each repo is baselined on its first read. With `GITHUB_TOKEN` the REST API is used. Without it, the public `releases.atom` feed is read, which never lists drafts. Tags must be versions (`v0.4.0` becomes `0.4.0`), so asset-only tags like `stock-heads` are skipped. A version released on both PyPI and GitHub is kept once, under PyPI, with the GitHub release notes, whichever was seen first. In a digest, GitHub-only releases are listed with `source: github`.
+Each repo is baselined on its first read. With `GITHUB_TOKEN` the REST API is used. Without it, the public `releases.atom` feed is read, which never lists drafts. Tags must be versions (`v0.4.0` becomes `0.4.0`), so asset-only tags like `stock-heads` are skipped. A version released on both PyPI and GitHub is kept once, as the PyPI release with the GitHub release notes, whichever of the two is seen first. In a digest, GitHub-only releases are listed with `source: github`.
 
 ## Docs
 
@@ -140,7 +141,7 @@ docker compose run --rm watcher drafts
 
 The review service is on `http://127.0.0.1:8787/` after `ARGUS_HERALD_UI_TOKEN` is set in `.env`. The watcher runs as uid 10001 with a read-only root filesystem. Config is mounted read-only. The queue is the volume compose created before the rename, `pip-release_pip-release-data`, so existing drafts carry over. Release images are published as `ghcr.io/smk762/argus-herald`. Secrets come from `.env`.
 
-To let the containers read the suite settings file, add [`compose.suite.yaml`](compose.suite.yaml) (`COMPOSE_FILE=compose.yaml:compose.suite.yaml` in `.env`). It mounts `${ARGUS_SUITE_ENV:-~/.config/argus/suite.env}` read-only at `/etc/argus/suite.env`; it is a separate file because a host without a suite file could not start with the mount in place. Known limit ([argus-cortex#218](https://github.com/smk762/argus-cortex/issues/218)): the containers run as uid 10001, which cannot open a mode-600 file it does not own, so today the mounted file has to be root-owned; otherwise it is ignored with a warning, and `ARGUS_MINT_URL` belongs in `.env`.
+Both services mount `/etc/argus` read-only and join group 8120 (`argus`), so they can read `/etc/argus/suite.env` (root-owned, mode 640). The directory is mounted, not the file, so a host without it still starts. `python -m argus_cortex.settings --container` prints the host steps, and `--as 10001:8120` checks the file against the image's user. [`compose.suite.yaml`](compose.suite.yaml) is only for a directory other than `/etc/argus` (`ARGUS_SUITE_DIR`, then `COMPOSE_FILE=compose.yaml:compose.suite.yaml`).
 
 Herald is not labelled for the suite directory (no `argus.peer` label), because its review UI is published on loopback only and has no health route.
 
@@ -151,7 +152,9 @@ make test    # pytest
 make lint    # ruff check and format --check, pinned to the suite's ruff
 ```
 
-CI runs the suite's shared [`argus-ci`](https://github.com/smk762/argus-ci) workflow (ruff, pytest on Python 3.11 and 3.12, build) plus the Bombadil job below. Tooling comes from [`argus-pkg-template`](https://github.com/smk762/argus-pkg-template): `uvx copier update` pulls its changes.
+CI runs the suite's shared [`argus-ci`](https://github.com/smk762/argus-ci) workflow (ruff, pytest on Python 3.12 and 3.13, build) plus the Bombadil job below. Tooling comes from [`argus-pkg-template`](https://github.com/smk762/argus-pkg-template): `uvx copier update` pulls its changes.
+
+Some tests are property tests ([Hypothesis](https://hypothesis.readthedocs.io/)): the privacy gate, text fitting, changelog and feed reading, OAuth signing, publish times, and a model of the draft review lifecycle (`tests/test_*_properties.py`, `tests/test_review_lifecycle_model.py`). CI runs a fixed set of examples, a local run tries new ones, and `HYPOTHESIS_PROFILE=deep` runs thousands per test. An input that fails is pinned in the test as an `@example` with its fix.
 
 ### Releasing
 

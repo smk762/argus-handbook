@@ -15,6 +15,8 @@ curator's records build on these:
   `dev` is the default branch; `main` only takes releases.
 - [cortex ADR-0009](https://github.com/smk762/argus-cortex/blob/dev/docs/adr/0009-containers-read-a-root-owned-group-readable-suite-file.md):
   containers read the suite file from a root-owned, group-readable directory mount.
+- [cortex ADR-0012](https://github.com/smk762/argus-cortex/blob/dev/docs/adr/0012-services-bind-loopback-by-default-write-routes-need-a-service-token-off-loopback.md):
+  services bind loopback by default; write routes need a service token off loopback.
 
 Start a new record from [`0000-template.md`](0000-template.md) with the next free number, and add it to this table. An
 accepted ADR is never edited: a change of mind is a new ADR that supersedes it, and only the old one's `status` and
@@ -37,5 +39,14 @@ The records below were backfilled from `CLAUDE.md` and merged PRs (#257), and ac
 | [0011](0011-take-body-pose-from-argus-puppet-over-http.md) | Take body pose from argus-puppet over HTTP, and never let it fail a scan | accepted | 2026-11-21 |
 | [0012](0012-find-servers-through-cortex-peer-urls.md) | Find detector servers through cortex's `peer_url`: curator's variable first, `off` to opt out | accepted | 2026-11-23 |
 | [0013](0013-publish-the-api-on-loopback-and-take-the-gpu-by-override.md) | Publish the API on loopback unless `.env` opens it, and drop the GPU by a compose override | proposed | 2026-12-05 |
+| [0014](0014-require-a-service-token-for-write-routes-off-loopback.md) | Require `ARGUS_CURATOR_API_TOKEN` for every write route unless the server binds loopback | proposed | 2026-12-09 |
+| [0015](0015-read-puppets-wire-through-cortex-pose-wire.md) | Read argus-puppet's wire through argus-cortex's `pose_wire`, not a local parser | proposed | 2026-12-09 |
+| [0016](0016-let-a-local-judge-decide-when-singguard-gives-no-verdict.md) | Let a self-hosted judge model decide a frame SingGuard's reasoning gives no verdict on | proposed | 2026-12-14 |
 
 `0000-template.md` is cortex's template, not a decision; its link to ADR-0001 points at cortex's record.
+
+ADR-0013 and ADR-0014 stay `proposed` until a person accepts them. The write-route token check ADR-0014 records
+is already what `create_app` does, and `tests/test_api_token.py` holds it: off loopback, every write answers 503
+until `ARGUS_CURATOR_API_TOKEN` is set. Publishing the API off loopback without that token is closed. Reads stay
+open to whoever can reach the port, which ADR-0014 states, and a `Host` that is not an IP literal, `localhost`,
+or `CURATOR_TRUSTED_HOSTS` is refused on those reads too.

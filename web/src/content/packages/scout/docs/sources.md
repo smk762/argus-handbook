@@ -3,7 +3,8 @@
 A source is where status events come from: a CI job, a backup script, Alertmanager, anything that can say
 "this is wrong" in JSON. Scout records each event in its inbox, and the heartbeat policy decides whether it's
 worth a status update. Sources only produce events. Nothing a source sends can make scout act, and a poller only
-fetches the one status endpoint its config names: it never connects to the hosts it reports on.
+fetches its configured status endpoint (following redirects only within that origin or to public addresses, without
+credentials): it never connects to the hosts it reports on.
 
 Three kinds are built in, and others come from plugins:
 
@@ -138,18 +139,25 @@ mapping text onto it refuses the item):
 - `id` is a dotted path, or a list of them (`[labels.alertname, labels.instance]`). The event id becomes
   `<name>:<values>`. Set it whenever the endpoint has a real identity. Without it, an item's own `event_id` is
   used, else a hash of its summary, payload and link. Severity and timestamps stay out of that hash, so a severity
-  change is an escalation, not a new event. Two items that would share a derived id get ids from their whole
-  contents instead, with a warning in the log telling you to set `id`.
+  change is an escalation, not a new event. **Payload must be stable identity** (job name, instance, labels): a
+  counter, `age_hours`, or `last_seen` in payload changes the hash every poll, so the inbox sees a new event and
+  resolves the old one instead of a refresh. Prefer `id:` whenever payload can change between polls. Two items that
+  would share a derived id get ids from their whole contents instead, with a warning in the log telling you to set
+  `id`.
 
 **Cleared conditions.** With `resolve_missing: true` (the default), each successful poll is taken as the source's
-whole current state: its open events that the response no longer lists are resolved. A failed poll, or one where
-any item was skipped as malformed, resolves nothing. Turn it off for an endpoint that reports only changes.
+whole current state: its open events that the response no longer lists are resolved. A failed poll, one where
+any item was skipped as malformed, or one cut at the 500-item cap, is incomplete and resolves nothing. Turn it
+off for an endpoint that reports only changes.
 
 **Auth and limits.** `auth_env` names the variable whose value goes in `auth_header` (default `Authorization`),
 so `SCOUT_BACKUPS_AUTH=Bearer <TOKEN>` in `.env`. If the variable is unset the poll fails rather than going out
-without credentials. Only the configured host and port are reachable (a LAN address is fine). A redirect to
-another host must pass the public-address rule and drops the auth header. Responses are capped at 4 MiB and 500
-items, and a poll gives up after 30 seconds.
+without credentials. Only the configured scheme, host and port skip the public-address rule (so a LAN address is fine). A redirect
+is checked again: to the same scheme, host and port it is allowed, and to anything else (another host, or another port
+or scheme on the same host, such as `http://` to `https://`) it must pass the public-address rule, so a redirect may
+reach a public address but never another private or LAN address. A hop that changes the scheme, host or port drops the auth header. Responses are capped at 4 MiB and 500
+items: a response cut by the item cap is incomplete, so `resolve_missing` does nothing for that poll. A poll
+gives up after 30 seconds.
 
 **Try it** without writing anything, then for real:
 

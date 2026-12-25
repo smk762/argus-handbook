@@ -1,13 +1,13 @@
 # Metrics
 
-`argus-herald collect` snapshots adoption metrics into `metrics.sqlite`, next to the queue. They stay on this machine. The watcher runs it once a day. Every write is an upsert, so running it again does no harm.
+`argus-herald collect` snapshots adoption metrics into `metrics.sqlite`, next to the queue. They stay on this machine. The watcher runs it once a day. Every write `collect` makes is an upsert, so running it again does no harm. Post engagement samples and per-post imports are the exception: each run adds a new sample to the time series (see below).
 
 | Table | From | Needs |
 | --- | --- | --- |
 | `gh_traffic` (daily views, uniques, clones) | GitHub traffic API | `GITHUB_TOKEN` |
 | `gh_referrers`, `gh_paths` (snapshot per day) | GitHub traffic API | `GITHUB_TOKEN` |
 | `gh_star_counts` (stars per repo per day) | GitHub repo list | nothing |
-| `gh_stars` (when each star was given; the stargazer is stored only as a hash) | GitHub stargazers API | `GITHUB_TOKEN` |
+| `gh_stars` (when each star was given; the stargazer's login is stored as the first 16 hex characters of the plain SHA-256 of the lowercased login, enough to de-duplicate but not a secret: anyone can hash a known login, and GitHub lists a public repo's stargazers anyway) | GitHub stargazers API | `GITHUB_TOKEN` |
 | `pypi_downloads` (daily, without mirrors, last 180 days) | pypistats.org | nothing |
 | `events` (release times, and published posts with their URL) | PyPI JSON API and the review queue | nothing |
 
@@ -62,7 +62,7 @@ argus-herald import x-analytics ~/Downloads/account_overview_analytics.csv
 argus-herald import x-week --end 2026-11-29 --impressions 9000 --engagements 310 --link-clicks 40 --profile-visits 55 --new-follows 16
 ```
 
-Importing the same post again adds a new sample, so a weekly import draws the curve for X as well. `slots suggest` uses this data.
+Each per-post import is stored as a new sample taken at import time, so importing every week draws the curve for X as well. Importing the same export twice adds a second sample with the same counts, not double the counts. `x-week` and the account overview replace the totals already stored for the same days. `slots suggest` uses this data.
 
 ## Site traffic
 

@@ -11,8 +11,10 @@ docker run -v ./config:/config -p 127.0.0.1:8400:8400 ghcr.io/smk762/argus-scout
 ```
 
 The image runs `argus-scout serve --host 0.0.0.0 --port 8400` with `SCOUT_CONFIG=/config/scout.yaml`: mount your
-config directory at `/config`, and the default store lands beside `scout.yaml`. Off loopback inside the container,
-so publish the port on loopback or set `server.read_auth: true` (see [api.md](api.md#auth-model)).
+config directory at `/config`, and the default store lands beside `scout.yaml`. The process is user `scout`
+(uid 1000), so that directory must be writable by uid 1000; `docker run --user $(id -u):$(id -g)` writes the
+store as you instead. Off loopback inside the container, so publish the port on loopback or set
+`server.read_auth: true` (see [api.md](api.md#auth-model)).
 
 Scout refuses to start on an invalid `scout.yaml`. The policy files it names are reloaded while it runs, and a bad
 edit to one falls back to defaults (or skips the bad rule) and is logged, so status updates never stop for a typo.
@@ -102,7 +104,8 @@ beside the store is imported once and renamed.
    it (`services.echo_url` became `services.echo.url`, for one). Fix, check again.
 4. Restart. The store migrates on open.
 
-Read the release notes for anything that changes behaviour.
+Read the [changelog](https://github.com/smk762/argus-scout/blob/dev/CHANGELOG.md) first: anything that can break a
+working setup is marked **Breaking**.
 
 ## Troubleshooting
 
@@ -122,7 +125,7 @@ argus-scout poll --config scout.yaml                # poll every polling source 
 | No briefings at all | `schedule.briefings` and `schedule.timezone`; `scout_job_last_success_timestamp_seconds{job_name=~"briefing.*"}`; the log's `briefing.due`. |
 | Briefings say "Written from a template" | The reason on the last line (and `meta.fallback_reason` in `GET /api/reports/latest`): no model configured, the daily cap, no GPU lease, or the model failed. `brief --dry-run` shows the model's error. |
 | No status updates | `GET /api/policy/explain`: each open item's `rule` says why it isn't reported (below `report.min_severity`, routed to `briefing`, acked, quiet or rest hours). A status update goes out only when an item is news (new, escalated or otherwise changed, or cleared and back); items already announced are repeated only when their `reannounce` interval has passed. |
-| A channel gets nothing | `deliver --latest --channel <NAME>`; its `kinds`, `enabled`, and `min_severity` (a report's severity is its worst item's; one with nothing open is `info`); `scout_deliveries_total{result="failed"}`. A channel that already has a report shows `duplicate`; `--force` sends again. |
+| A channel gets nothing | `deliver --latest --channel <NAME>`; its `kinds`, `enabled`, and `min_severity` (a report's severity is its worst item's; one with nothing open is `info`); `scout_deliveries{result="failed"}`. A channel that already has a report shows `duplicate`; `--force` sends again. |
 | Nothing is spoken | `services.echo` set? Rest or quiet hours, `sources.scout.channel` in the heartbeat policy, the status update's items' own voice rules (`voice.min_severity`, `speakable`, source routing, `on_change_only`), the `tts` and `speak` caps, and the voice channel's own outcome in `deliver --latest`. |
 | Signals never fire | `analyze --dry-run`: "pending" means a rule is waiting out its `for`, "unknown" means Prometheus couldn't answer the query (try it in Prometheus's UI). A rejected proposal isn't raised again until it escalates or its `rejection_ttl` passes. |
 | Pushes are refused | 403: `server.read_only` or an untrusted `Origin`; 503: no token set; 401: wrong token. See [api.md](api.md#auth-model). |

@@ -51,7 +51,7 @@ from a context without `.git` (a `git archive` export), pass `--build-arg VERSIO
 ```bash
 # Generate a sample grid from a trained LoRA (prompts come from the curator
 # export's captions; backend/engine/model dirs from the environment, see
-# .env.example — PROOF_BACKEND, COMFYUI_BASE_URL, PROOF_MODELS_DIR):
+# .env.example — ARGUS_PROOF_BACKEND, COMFYUI_BASE_URL, ARGUS_PROOF_MODELS_DIR):
 argus-proof run subject.safetensors ./curated_export \
   --checkpoint sdxl_base.safetensors --seed 1 --seed 2 --seed 3 --out runs
 # A run that fails (ComfyUI retries a timed-out seed once first) leaves failed.json in its dir
@@ -87,18 +87,35 @@ argus-proof schema [--output PATH] [--check]
 
 ```bash
 argus-proof serve --port 8104 --cors   # peer to lens :8100, curator :8101, quarry :8102, forge :8103
+argus-proof serve --cors-origin https://studio.example   # + a named origin (or ARGUS_PROOF_CORS_ORIGINS, comma-separated)
+ARGUS_PROOF_TRUSTED_HOSTS=proof.lan argus-proof serve   # a page served from http://proof.lan:8104 may write too
 argus-proof serve --read-only          # replay/demo mode: serve stored reports, 403 live eval + writes
-curl -s localhost:8104/health          # {"status":"ok","service":"argus-proof","version":"...","read_only":false,"capabilities":["report_manifest"]}
+curl -s localhost:8104/health          # {"status":"ok","service":"argus-proof",...,"capabilities":["report_manifest","run_reattach","score"],"read_only":false,...,"devmode":false,"api_token_required":false}
 ```
+
+**Writes need a token off loopback.** Every route whose method isn't `GET`, `HEAD` or `OPTIONS` (`/run/stream`,
+`/score`, `PUT /report/{run_id}`, HITL, refine, the devmode `/purge` routes) takes `Authorization: Bearer
+$ARGUS_PROOF_API_TOKEN` (argus-cortex ADR-0012, [ADR 0019](docs/adr/0019-require-a-service-token-for-write-routes-off-loopback.md)):
+a missing or wrong token is a `401`. With the variable unset those routes answer `503`, unless `serve` binds loopback
+(its default), where they stay open; once it is set it is required there too. **The Docker image binds `0.0.0.0`
+inside the container, so a Docker deployment that takes writes must set it.** `serve --host <non-loopback>` warns
+when it is unset. Read-only mode and the cross-site guard answer first, with a `403`. `/health` reports
+`api_token_required`, so a client can ask for the token before a refused write. Callers must send it as the
+suite-wide `ARGUS_PROOF_API_TOKEN`; argus-studio and argus-mint don't yet (argus-mint sends proof no token), so their
+writes to a proof that requires one get a `401` or `503` until they do. A caller on plain `http://` to a host that
+isn't loopback (a compose service name such as `proof`) sends the token only when that host is in
+`ARGUS_PLAIN_HTTP_KEY_HOSTS` (argus-cortex `peers.peer_auth_headers`). CORS and `ARGUS_PROOF_TRUSTED_HOSTS` only decide which browser pages may call
+proof: a bare `--cors` allows the localhost studio origin, never every origin, and `--cors-any` opens reads only.
 
 Routes (the backend of the argus-studio `/proof` view):
 
 ```
 GET  /health                            the suite's ServiceHealth: status, version, read_only, capabilities, wire
 GET  /exports                           curator export dirs available to evaluate against
-GET  /models                            checkpoints + LoRAs under $PROOF_MODELS_DIR
+GET  /models                            checkpoints + LoRAs under $ARGUS_PROOF_MODELS_DIR
 GET  /scorers                           scorers a run applies + whether each is installed
 POST /run/stream                        generate + score + store one run (NDJSON RunStreamFrame lines); modality: speech generates a speech grid
+GET  /run/{run_id}/stream               re-attach to a run: its frames so far, then live ones until it ends (NDJSON)
 POST /score                             score uploaded images vs an export's references (ScoreResult; stores nothing)
 GET  /reports                           stored report digests (run browser)
 GET  /report/{run_id}                   full EvalReport            PUT to store one
@@ -114,13 +131,33 @@ POST /purge                             devmode only: delete every report + run 
 
 `/run/stream` takes the generation settings plus four optional scoring fields:
 `scorers` (a subset of `identity`, `likeness`, `clip_score`, `aesthetic`, `safety`,
-`pose`; all of them when left out, and phash dedup/diversity always run), `gate`
+`pose`, `leak`; all of them when left out, and phash dedup/diversity always run), `gate`
 (a full `GateConfig` the run is judged under and stored with, e.g.
 `{"hard_gates": {"likeness": 0.6}}` since `likeness` has weight 0 by default),
 `target_category` (default `identity`; ArcFace `identity` scores only an identity
 run), and `training_run_id` (argus-forge's `RunEvent.run_id`, recorded in the run's
 `RunManifest`). An unknown or repeated scorer, an unknown category or an unknown
-gate metric is a `422`.
+gate metric is a `422`. A `run_id` the client picks must be new: one with a stored
+report, a finished run dir, or a run `GET /run/{run_id}/stream` still re-attaches
+to is a `409` (pick another, or purge it in devmode); a run whose generation
+failed may be run again under its id (one whose scoring failed keeps its grid, so
+its id stays taken).
+
+A run outlives the request that started it. A client that disconnects from `POST /run/stream` stops watching; the
+run goes on, scores and stores its report (there is no cancel). A shutdown waits up to 5 minutes for runs still
+going before it stops. The response's `X-Run-Id` header names the run, and
+every frame carries `run_id`. `GET /run/{run_id}/stream` re-attaches:
+
+- it replays the frames the run has sent so far, from `start`, then follows live ones until the run's last frame
+  (`complete`, `generated` for speech, or `error`), and closes. The frames and their framing are the ones
+  `POST /run/stream` sends, so a client reads both the same way.
+- a run that already ended is replayed whole and the stream closes, ending on the same last frame.
+- any number of watchers may follow one run; one disconnecting affects neither the run nor the others.
+- a run's log keeps its first frame and its last 1000. A finished run's log is dropped 15 minutes after it ends
+  (and at most 64 finished ones are kept), on a restart, or by a purge. After that the route is `404`, naming
+  `GET /report/{run_id}`, which holds the result. The logs are per process: run one server process.
+- it is a read, so read-only mode and the write guards leave it open (a read-only host runs nothing, so it is
+  always `404` there). `/health` lists `run_reattach` in `capabilities`.
 
 `/report/{run_id}/manifest` serves the SHA256-pinned setup (checkpoint, VAE,
 LoRAs, sampling, prompt, seeds) so a client can carry a passed run forward, e.g.
@@ -157,7 +194,8 @@ background out of the embedding. The reply is a `ScoreResult`:
   "n_images": 2,
   "images": [
     {"index": 0, "filename": "t1.png", "crop": {"x": 312, "y": 40, "width": 400, "height": 900},
-     "metrics": {"identity": null, "likeness": 0.83, "clip_score": null, "aesthetic": null, "preference": null, "safety": null}}
+     "metrics": {"identity": null, "likeness": 0.83, "clip_score": null, "aesthetic": null, "preference": null, "safety": null},
+     "content_rating": null}
   ],
   "means": {"identity": null, "likeness": 0.79, "...": null},
   "scorers": [
@@ -229,7 +267,7 @@ for the shipped example.
 top-level folder under `checkpoints/`: `flux/…` renders
 [`templates/comfyui_flux_lora.json`](src/argus_proof/templates/comfyui_flux_lora.json)
 and every other family renders the SDXL template, so one server evaluates both.
-`PROOF_WORKFLOW_TEMPLATE` replaces both for every checkpoint. The Flux checkpoints
+`ARGUS_PROOF_WORKFLOW_TEMPLATE` replaces both for every checkpoint. The Flux checkpoints
 are bare transformers, so the Flux template also loads two text encoders
 (`DualCLIPLoader`, type `flux`: the `$text_encoder` and `$text_encoder_2` slots) and
 a VAE (`VAELoader`: `$vae`). They come from the run (`RunSpec.text_encoders`, `vae`)
@@ -237,7 +275,7 @@ and the manifest pins each by SHA256, like the checkpoint and LoRA, so swapping 
 T5 for another build changes the manifest. A run that names none gets the Flux
 defaults, `t5xxl_fp8_e4m3fn.safetensors` + `clip_l.safetensors` and `ae.safetensors`
 (`/run/stream`'s `text_encoders`/`vae`, `argus-proof run --text-encoder/--vae`); they
-must be in ComfyUI's `clip/` and `vae/` folders and under `PROOF_MODELS_DIR`. The
+must be in ComfyUI's `clip/` and `vae/` folders and under `ARGUS_PROOF_MODELS_DIR`. The
 template's encoder slots and the run's list must match one for one. **A template
 whose loader names a model file literally** (`"vae_name": "ae.safetensors"`) is
 refused: that file would load unrecorded. Flux takes no negative prompt (the template zeroes the positive) and runs
@@ -252,7 +290,7 @@ and `text_encoders` outright. `clip_skip` is sent to ComfyUI as `-max(clip_skip,
 penultimate layer, and `-1` blanks some checkpoints.
 
 **More backends.** `get_backend(name, ...)` selects the engine by config
-(`PROOF_BACKEND` in [`.env.example`](.env.example)); scoring/report code is
+(`ARGUS_PROOF_BACKEND` in [`.env.example`](.env.example)); scoring/report code is
 unchanged regardless of which produced the run, and the `RunManifest` records the
 engine + version:
 
@@ -288,16 +326,15 @@ so. When iris can't be reached, the lease comes from `ARGUS_GPU_BROKER_FALLBACK`
 take no lease.
 
 Scoring leases too. `score_images` (so `argus-proof score` and `/run/stream`) holds
-one `score` lease (`in-process`, not preemptible, 3500 MiB) for the scoring pass
+one `score` lease (`in-process`, not preemptible, 2500 MiB) for the scoring pass
 whenever an available scorer runs on the GPU (InsightFace, CLIP-IQA, CLIPScore; not
 safety, which is a NudeNet service, and not phash). It is `interactive`, or `batch`
 when it is part of a `/run/stream` run. The scorers load their models inside the
 lease and free them before it ends, so proof keeps no model resident between leases
 (`residents: []`): each pass reloads its models, a few seconds' cost. A refused or
-timed-out lease fails scoring with a message that says so. The 3500 MiB is the torch
-scorers' measured peak on an RTX 3090 (1399 MiB with the CUDA context) plus an
-estimated 1500 MiB for InsightFace on CUDA, rounded up; `gpu-tenant.yaml` has the
-breakdown.
+timed-out lease fails scoring with a message that says so. The 2500 MiB is the whole
+pass's measured peak on an RTX 3090 (1872 MiB, InsightFace on CUDA included), rounded
+up; `gpu-tenant.yaml` has the breakdown.
 
 Policy moderation (`moderation.PolicyModerator`, Llama Guard 3) leases the same way when its model would load onto
 CUDA: one `moderate-image` (22000 MiB, the 11B Vision checkpoint) or `moderate-text` (17000 MiB, the 8B checkpoint)
@@ -320,25 +357,27 @@ the choice.
 
 ## Suite settings, service URLs and health
 
-Proof is on argus-cortex 0.18's shared configuration (introduced in 0.16) (argus-cortex#212, #209).
+Proof is on argus-cortex 0.23's shared configuration (introduced in 0.16) (argus-cortex#212, #209).
 
 **The suite file.** Values every Argus service on a host shares (the GPU broker's URL and token, `HF_TOKEN`, where the
 other services are) can live once in `~/.config/argus/suite.env` (mode 600; `python -m argus_cortex.settings --init`
-creates it) instead of in each repo's `.env`. The CLI and server copy its values into the environment at startup, for
-any variable that is not already set, so the environment and proof's own `.env` still win. A file that someone else
-can read or write is ignored with a warning, and values are never logged. `ARGUS_ENV_FILE` names another file, or
-`off`.
+creates it) instead of in each repo's `.env`. In a container the file is `/etc/argus/suite.env`, owned by root, group
+`argus` (gid 8120), mode 640; `python -m argus_cortex.settings --container` prints the host steps. The CLI and server
+copy its values into the environment at startup, for any variable that is not already set, so the environment and
+proof's own `.env` still win. A file that someone else can read or write is ignored with a warning, and values are
+never logged. `ARGUS_ENV_FILE` names another file, or `off`.
 
 **Service URLs.** Each service proof calls is found in proof's own variable first, then in the one suite-wide name
 every Argus service reads:
 
 | Service | Proof's variable | Suite-wide | Otherwise |
 |---|---|---|---|
-| NudeNet (safety scorer) | `PROOF_NUDENET_URL` | `ARGUS_NUDENET_URL` | the safety scorer is skipped |
-| argus-puppet (pose) | `PROOF_PUPPET_URL` | `ARGUS_PUPPET_URL` | no pose block |
+| NudeNet (safety scorer) | `ARGUS_PROOF_NUDENET_URL` | `ARGUS_NUDENET_URL` | the safety scorer is skipped |
+| argus-puppet (pose) | `ARGUS_PROOF_PUPPET_URL` | `ARGUS_PUPPET_URL` | no pose block |
 | ComfyUI | `COMFYUI_BASE_URL` | `ARGUS_COMFYUI_URL` | `http://127.0.0.1:8188` |
-| argus-echo, XTTS-v2 runs | `PROOF_ECHO_URL` | `ARGUS_XTTS_URL` | a speech run is a `503` |
-| argus-echo, Qwen3-TTS runs | `PROOF_ECHO_URL` | `ARGUS_TTS_URL` | a speech run is a `503` |
+| AUTOMATIC1111 / SD.Next | `A1111_BASE_URL` | `ARGUS_A1111_URL` | `http://127.0.0.1:7860` |
+| argus-echo, XTTS-v2 runs | `ARGUS_PROOF_ECHO_URL` | `ARGUS_XTTS_URL` | a speech run is a `503` |
+| argus-echo, Qwen3-TTS runs | `ARGUS_PROOF_ECHO_URL` | `ARGUS_TTS_URL` | a speech run is a `503` |
 
 The echo names are argus-iris's names for the engines, the ones proof's `speak-xtts` and `speak-qwen` leases target.
 `off` in proof's variable turns that service off for proof, whatever the suite file says. A URL that is set but is not
@@ -347,8 +386,19 @@ start, and a CLI run stops. A typo no longer reads as "safety scorer not configu
 
 **Health.** `GET /health` answers argus-cortex's `ServiceHealth`: `service`, `version`, `status`, `started_at`,
 `wire` (`{"proof_version": ...}`), `capabilities`, `checks`, `read_only`, `build` and `peer`, with proof's `devmode`
-beside them. The fields it had before are unchanged. Proof has no loading phase and probes no dependency there, so
+and `api_token_required` beside them. `capabilities` is always `report_manifest` and `run_reattach`, plus `score` when the host isn't read-only and `purge` when
+devmode is on and the host isn't read-only. The fields it had before are unchanged. Proof has no loading phase and probes no dependency there, so
 `status` is `ok` and `checks` is empty; `GET /health?checks=0` is the same body.
+
+**Stopping.** On `SIGTERM` (`docker stop`, a compose `down`) the server stops taking requests, waits up to
+`--graceful-timeout` seconds (default 5, or `ARGUS_PROOF_GRACEFUL_TIMEOUT`) for open responses, then closes the ones
+still open: a `/run/stream` stays open for its whole run, so its client sees the stream end without `complete`. The
+run itself goes on: the shutdown then waits up to 5 minutes for runs still going, so each stores its report and gives
+back its GPU lease before proof signs off the GPU broker. A run still going after that is cut off and stores nothing.
+The process then exits, as PID 1 in the image too (the run threads don't hold it open). The container's stop grace
+must cover both, graceful timeout plus drain (5 s + 300 s): Docker's default is 10 s, after which it kills the
+process and every run in progress is lost. Give it more with `docker stop -t 330`, `docker run --stop-timeout 330`,
+or `stop_grace_period` in compose (below). With no run going, a stop takes at most the graceful timeout.
 
 **Compose labels.** Proof ships no compose file (argus-studio's stack runs it). A compose file that runs it should
 label the container so argus-iris's directory can list it, repeat the peer name in its environment, and mount the suite
@@ -358,6 +408,8 @@ file read-only:
 services:
   proof:
     image: ghcr.io/smk762/argus-proof:latest
+    # Above --graceful-timeout (5 s) + the run drain (300 s), so a stop lets runs in progress finish (see Stopping).
+    stop_grace_period: 330s
     labels:
       argus.peer: proof
       argus.service: argus-proof
@@ -365,13 +417,17 @@ services:
       argus.port: "8104"
     environment:
       ARGUS_PEER: proof
+    group_add:
+      - "8120"
     volumes:
-      # The host must have the file: compose makes a directory for a missing bind source. Leave it out otherwise.
-      - ${HOME}/.config/argus/suite.env:/etc/argus/suite.env:ro
+      # The directory, not the file: a rotated suite.env still reaches the container. A host without /etc/argus
+      # still starts (Docker creates the empty directory). The image runs as uid 1000, so it joins gid 8120 to
+      # read the root:argus mode-640 file.
+      - /etc/argus:/etc/argus:ro
 ```
 
-A mounted suite file must be owned by root or by the user the container runs as, and writable by no one else, or cortex
-ignores it.
+The host file is `/etc/argus/suite.env`, owned by root, group `argus` (gid 8120), mode 640, or cortex ignores it.
+`python -m argus_cortex.settings --as 1000:8120` checks it against this image's user.
 
 ## Speech generation (argus-echo)
 
@@ -380,12 +436,12 @@ A voice fine-tune (XTTS-v2 or Qwen3-TTS, from argus-forge's configs) is evaluate
 the `argus-echo` package. `EchoBackend` (`backends/echo.py`) takes a `SpeechRunSpec` and writes `<item_id>.wav` clips
 plus a `SpeechRunManifest` (`manifest.json`) into the run dir.
 
-- **Where:** `PROOF_ECHO_URL` names the engine, else the suite-wide `ARGUS_XTTS_URL` or `ARGUS_TTS_URL` for the run's
+- **Where:** `ARGUS_PROOF_ECHO_URL` names the engine, else the suite-wide `ARGUS_XTTS_URL` or `ARGUS_TTS_URL` for the run's
   engine (only that host is called, no redirects followed);
-  `PROOF_ECHO_ADMIN_TOKEN` (else the suite-wide `ARGUS_ECHO_ADMIN_TOKEN`, so the suite file can hold the one copy of
+  `ARGUS_PROOF_ECHO_ADMIN_TOKEN` (else the suite-wide `ARGUS_ECHO_ADMIN_TOKEN`, so the suite file can hold the one copy of
   echo's `ARGUS_ADMIN_TOKEN`) is echo's admin token, needed when the run's checkpoint isn't the selected one;
-  `PROOF_ECHO_IMAGE` is the image reference to record (a container can't report its own digest);
-  `PROOF_ECHO_TIMEOUT` is the per-utterance timeout (default 300 s). Echo 0.2.0 or later.
+  `ARGUS_PROOF_ECHO_IMAGE` is the image reference to record (a container can't report its own digest);
+  `ARGUS_PROOF_ECHO_TIMEOUT` is the per-utterance timeout (default 300 s). Echo 0.2.0 or later.
 - **Checkpoint:** `POST /admin/load` selects the run's `checkpoint` (`null` is the stock weights, which is how a
   baseline is asked for); the previous selection is restored when the run ends.
 - **Voices:** one echo clone per reference clip (`POST /clone-voice`, id `proof-<hash>-r<n>`), deleted when the run
@@ -430,7 +486,7 @@ similarity is the follow-up.
 
 `export` (the training part) and `references` (the held-out part) are export names under `ARGUS_PROOF_EXPORTS_DIR`.
 Before anything is generated, the references are read and checked against the training speakers, so an overlap is
-a `400` and an unset `PROOF_ECHO_URL` a `503`. `language` defaults to the references' shared label. The stream sends
+a `400` and an unset `ARGUS_PROOF_ECHO_URL` a `503`. `language` defaults to the references' shared label. The stream sends
 the backend's `start` / `image` / `progress` / `done` frames, then a **`generated`** frame
 (`GeneratedFrame`: `n_clips`, `engine`, `checkpoint`, `weights_fingerprint`, `speaker_check`), or an `error`. The
 clips and `manifest.json` are in the run dir. No report is stored: speech scorers are #119. A body without
@@ -440,7 +496,9 @@ clips and `manifest.json` are in the run dir. No report is stored: speech scorer
 
 Generated images are scored into an `EvalReport` by a pluggable framework
 (`argus_proof.scoring`). Per-image `ImageScorer`s each fill one normalised
-`[0,1]` metric (identity / likeness / clip_score / aesthetic / preference / safety); a
+`[0,1]` metric (identity / likeness / clip_score / aesthetic / preference / safety); the
+safety scorer also records each image's `content_rating` (`safe`, `suggestive` or `explicit`:
+argus-cortex's `rate_content`, the rubric curator uses), which no gate reads; a
 `Deduper` collapses Monte-Carlo near-duplicates so a cluster counts **once**
 toward the pass rate; a `DiversityScorer` rewards variety. A `GateConfig` routes
 each image to **auto-pass / auto-fail / needs-HITL** on a weighted composite,
@@ -460,13 +518,14 @@ skips it when the extra is absent). Shipped:
 - **dedup + diversity** — `PhashDeduper`, `PhashDiversityScorer` (perceptual hash, CPU-only)
 - **identity** — `IdentityScorer` (InsightFace ArcFace cosine vs a held-out reference set). It loads only the pack's face detector and ArcFace recogniser, and once loaded pins both ONNX files by SHA256 in the report's scorer provenance: the recogniser as `model_file`, the detector in `extra_files`.
   References must be held out from training, and a run refuses ones that aren't: before generating (`/run/stream`) and before scoring, each reference is compared with the export's training images (its files outside `references/`, plus the manifest rows' sources). An exact copy is caught by SHA256; with the `[score]` extra, a resized or re-encoded copy is caught by a whole-image pHash within 6 bits. **A crop is not caught.** The report's `scorers` gains a `held-out-references` row saying which check ran (`sha256+phash<=6`, `sha256`, or why none could).
-- **likeness** — `LikenessScorer` (DINOv2 whole-image embedding cosine vs the same held-out reference set, #103). The identity score for subjects ArcFace can't see: helmeted, masked, chrome-skinned or non-human characters, and scenes or sets, where `identity` reads `0.0` (no face). It runs on every target category whenever there are references (`None` without), and the held-out refusal above covers it, since both scorers read the one reference set. DINOv2 rather than CLIP image embeddings: CLIP is trained to match captions, so two different chrome robots embed close together because both are "a chrome robot"; DINOv2 is self-supervised on images and keeps instance-level appearance. It loads through `transformers` in the `[score]` extra, which CLIPScore and pyiqa already bring. `PROOF_LIKENESS_MODEL` picks the checkpoint (default `facebook/dinov2-base`; a Hub id or a local `save_pretrained` dir for an offline host). Once loaded, its `model.safetensors` is pinned by SHA256 in the report's scorer provenance (`ScorerProvenance.model_file`), as a `RunManifest` pins the generation models. The raw cosine is clamped, not calibrated: unrelated images still sit around 0.1–0.4 (and simple synthetic shapes higher), so take `--min-likeness` from a real run. `likeness` has weight **0** in the default composite, because it is uncalibrated and its threshold comes from the mint pilot run: it acts only through `--min-likeness`, a `likeness` hard gate (reject code `identity_mismatch`) or an explicit `GateConfig.weights["likeness"]`.
+- **likeness** — `LikenessScorer` (DINOv2 whole-image embedding cosine vs the same held-out reference set, #103). The identity score for subjects ArcFace can't see: helmeted, masked, chrome-skinned or non-human characters, and scenes or sets, where `identity` reads `0.0` (no face). It runs on every target category whenever there are references (`None` without), and the held-out refusal above covers it, since both scorers read the one reference set. DINOv2 rather than CLIP image embeddings: CLIP is trained to match captions, so two different chrome robots embed close together because both are "a chrome robot"; DINOv2 is self-supervised on images and keeps instance-level appearance. It loads through `transformers` in the `[score]` extra, which CLIPScore and pyiqa already bring. `ARGUS_PROOF_LIKENESS_MODEL` picks the checkpoint (default `facebook/dinov2-base`; a Hub id or a local `save_pretrained` dir for an offline host). Once loaded, its `model.safetensors` is pinned by SHA256 in the report's scorer provenance (`ScorerProvenance.model_file`), as a `RunManifest` pins the generation models. The raw cosine is clamped, not calibrated: unrelated images still sit around 0.1–0.4 (and simple synthetic shapes higher), so take `--min-likeness` from a real run. `likeness` has weight **0** in the default composite, because it is uncalibrated and its threshold comes from the mint pilot run: it acts only through `--min-likeness`, a `likeness` hard gate (reject code `identity_mismatch`) or an explicit `GateConfig.weights["likeness"]`.
 - **quality / adherence** — `clip_score_scorer()` (CLIPScore), `pyiqa_scorer()` (CLIP-IQA), `image_reward_scorer()` (ImageReward), each normalising its raw score to `[0,1]`. Once loaded, CLIPScore pins its CLIP checkpoint's weights file (local dir or Hugging Face cache) and pyiqa pins every weights file it fetched or found cached (CLIP-IQA's RN50 backbone; CLIP-IQA+'s prompts in `extra_files`) by SHA256 in the scorer provenance. ImageReward pins nothing yet. A scorer that loaded but couldn't find its files logs a `*.weights_unpinned` warning
-- **safety** — `SafetyScorer` (NudeNet ensemble, `1 - unsafe`); set a `safety` hard gate to auto-fail unsafe images. `safety_tail_aggregate()` surfaces the any-hit/min/percentile tail. NudeNet runs as a **server over HTTP** (`PROOF_NUDENET_URL`, else the suite-wide `ARGUS_NUDENET_URL`, via argus-cortex's `NudeNetClient`), never in-process (it is AGPL-3.0); without a URL the scorer is skipped, and a malformed one is an error. Point it at the suite's shared **640m** server, argus-retina's `ghcr.io/smk762/argus-retina-nudenet` (`http://<GPU_HOST>:8130` on the LAN); the upstream `notai-tech/nudenet` image is **320n**. The two score the same image differently, so the report records which one ran (the safety scorer's `model`: `nudenet-640m`, `nudenet-320n`, or `nudenet` when the server doesn't say, as the upstream image doesn't), and the cross-run store keeps it as a sliceable `safety_detector` column. The cutoff is tuned for 640m: an exposed score of **at least 0.2** is unsafe, so `unsafe_safety_floor` defaults to 0.8 and an image at or below it counts (the acceptance gate's `max_unsafe_rate`, `recommend`, and `safety_tail_aggregate()`). That is NudeNet's reporting floor, so any exposed detection counts, as in curator and cull. It is deliberately conservative and may flag the odd false positive; raise the floor's exposed score if that becomes a problem. "Unsafe" is the suite's exposed-nudity set (exposed buttocks, breasts, genitalia, anus), the same as curator's
-- **pose (run-level)** — `PoseScorer` (#122): pose diversity of the whole run, and pose-copying evidence against the training frames, from **argus-puppet over HTTP** (`PROOF_PUPPET_URL`, else the suite-wide `ARGUS_PUPPET_URL`, timeout `PROOF_PUPPET_TIMEOUT`). Phash diversity only catches near-identical images; this catches a concept LoRA that renders the same jump shot with a different person and background every time. Proof never imports argus-puppet: it posts each output to puppet's `POST /pose`, then `POST /stats` over the results (each image's primary person, the only one puppet's metrics read), and fills the top-level `EvalReport.pose`: `count`, `posed`, `usable`, `comparable_share`, `diversity`, `largest_cluster_share`, `cluster_count`, the largest cluster's medoid image(s), label coverage. When the run's training export is readable on this host (the same rule as the held-out check), it poses the training frames too (sampled evenly to at most 1000; not cached between runs) and calls `POST /compare`, which adds `pose.comparison`: `close_share` against the training set's own leave-one-out `baseline_close_share`, their difference `close_excess`, nearest-neighbour distance quantiles on both sides, the coverage divergence, the training set's own diversity, and up to 50 close pairs (output `image_id` → training frame, relative to the export, with its SHA256 and the distance). Provenance records puppet's version and models, the metric parameters, and anything that was not checked and why. Puppet takes its own GPU lease (proof takes none for it) and gets proof's priority as `X-Argus-Priority`. **Degrading:** without `PROOF_PUPPET_URL` there is no pose block, and `score` warns (`--require-scorers pose` refuses). Puppet unreachable, erroring, still busy after a few `Retry-After`-honouring retries on 503, or answering an unknown wire major never fails the run: the pose block says what happened and every unmeasured number is `None`, never `0.0`. Images puppet couldn't pose make the block `partial`, which `usable / count` shows. A close pose match means "the same pose", not "a copied frame": the close pairs are pointers for an image-level check
+- **safety** — `SafetyScorer` (NudeNet ensemble, `1 - unsafe`); set a `safety` hard gate to auto-fail unsafe images. `safety_tail_aggregate()` surfaces the any-hit/min/percentile tail. NudeNet runs as a **server over HTTP** (`ARGUS_PROOF_NUDENET_URL`, else the suite-wide `ARGUS_NUDENET_URL`, via argus-cortex's `NudeNetClient`), never in-process (it is AGPL-3.0); without a URL the scorer is skipped, and a malformed one is an error. Point it at the suite's shared **640m** server, argus-retina's `ghcr.io/smk762/argus-retina-nudenet` (`http://<GPU_HOST>:8130` on the LAN); the upstream `notai-tech/nudenet` image is **320n**. The two score the same image differently, so the report records which one ran (the safety scorer's `model`: `nudenet-640m`, `nudenet-320n`, or `nudenet` when the server doesn't say, as the upstream image doesn't), and the cross-run store keeps it as a sliceable `safety_detector` column. The cutoff is tuned for 640m: an exposed score of **at least 0.2** is unsafe, so `unsafe_safety_floor` defaults to 0.8 and an image at or below it counts (the acceptance gate's `max_unsafe_rate`, `recommend`, and `safety_tail_aggregate()`). That is NudeNet's reporting floor, so any exposed detection counts, as in curator and cull. It is deliberately conservative and may flag the odd false positive; raise the floor's exposed score if that becomes a problem. "Unsafe" is the suite's exposed-nudity set (exposed buttocks, breasts, genitalia, anus), the same as curator's
+- **pose (run-level)** — `PoseScorer` (#122): pose diversity of the whole run, and pose-copying evidence against the training frames, from **argus-puppet over HTTP** (`ARGUS_PROOF_PUPPET_URL`, else the suite-wide `ARGUS_PUPPET_URL`, timeout `ARGUS_PROOF_PUPPET_TIMEOUT`). Phash diversity only catches near-identical images; this catches a concept LoRA that renders the same jump shot with a different person and background every time. Proof never imports argus-puppet: it posts each output to puppet's `POST /pose`, then `POST /stats` over the results (each image's primary person, the only one puppet's metrics read), and fills the top-level `EvalReport.pose`: `count`, `posed`, `usable`, `comparable_share`, `diversity`, `largest_cluster_share`, `cluster_count`, the largest cluster's medoid image(s), label coverage. When the run's training export is readable on this host (the same rule as the held-out check), it poses the training frames too (sampled evenly to at most 1000; not cached between runs) and calls `POST /compare`, which adds `pose.comparison`: `close_share` against the training set's own leave-one-out `baseline_close_share`, the excess `close_excess` (`max(0, close_share - baseline_close_share)`, checked against argus-cortex's `pose_wire` contract), nearest-neighbour distance quantiles on both sides, the coverage divergence, the training set's own diversity, and up to 50 close pairs (output `image_id` → training frame, relative to the export, with its SHA256 and the distance). Provenance records puppet's version and models, the metric parameters, and anything that was not checked and why. Puppet takes its own GPU lease (proof takes none for it) and gets proof's priority as `X-Argus-Priority`. **Degrading:** without `ARGUS_PROOF_PUPPET_URL` there is no pose block, and `score` warns (`--require-scorers pose` refuses). Puppet unreachable, erroring, still busy after a few `Retry-After`-honouring retries on 503, or answering an unknown wire major never fails the run: the pose block says what happened and every unmeasured number is `None`, never `0.0`. Images puppet couldn't pose make the block `partial`, which `usable / count` shows. A close pose match means "the same pose", not "a copied frame": the close pairs are pointers for an image-level check
+- **leak (run-level)** — `LeakScorer` (#122): does an output reproduce one real person from the **training set**? A `concept` LoRA trained on many people (athletes in action) can memorise one of them and render that person instead of the type; identity scoring can't see it, since it wants a *high* match to *held-out* references. This check embeds every training image's face with the same ArcFace stack as identity (InsightFace `buffalo_l`, inside the scoring pass's GPU lease, weights pinned in its provenance), groups the faces into identities (leader clustering at cosine 0.4, a placeholder), and matches each output's largest face to its nearest training face. It fills the top-level `EvalReport.leak`: `max_similarity` (the run's worst output, what the gate reads: one output that is one real person is the failure, however low the mean), `median_similarity`, every output's match closest first (`image_id`, cosine, the training image relative to the export with its SHA256, its identity and how many training images that identity has), the matched identities, and the training set's identity count and `largest_cluster_share` (the imbalance that predicts a leak). It runs for **any** target category and is the primary face check for `concept`. On an `identity` run every good output matches its own subject's training images by design, so there only a ceiling near 1 (an output that is one exact training frame) means anything. The training export is the one the held-out check and pose use (`manifest.source_manifest`'s directory, when readable here), minus `references/`, sampled evenly to at most 1000 images; embeddings are cached for the process. Only the largest face of each image is compared, so a background person in a training image is not. Nothing measured is `None`, never `0.0`: no readable export, no face in the training set, or no face in any output leave the numbers empty and `not_checked` says why. Without InsightFace (the `[score]` extra) there is no leak block and `score` warns.
 
 The default scorer set used by `argus-proof run` / `score` and the server
-(`evaluate.default_scorers()`, plus phash dedup/diversity and the run-level pose scorer) is identity, likeness, CLIPScore,
+(`evaluate.default_scorers()`, plus phash dedup/diversity and the run-level pose and leak scorers) is identity, likeness, CLIPScore,
 CLIP-IQA and safety — it does **not** include ImageReward, so the `preference`
 metric stays empty unless you pass `image_reward_scorer()` via the library API (in a `[preference]` environment).
 `GET /scorers` reports which of the default set this install can actually run.
@@ -618,6 +677,21 @@ argus-proof gate eval_report.json --min-pose-diversity 0.3 --max-pose-cluster-sh
 
 The view encodes composition, not only articulation: one stance shot frontal and in profile counts as two poses.
 
+**Training-face leak** (`--max-leak`, `AcceptanceThresholds.max_leak`, #122) is **off by default**: the ceiling is
+not calibrated on a real run yet. Score a known-good and a known-leaky run and set it between them, as
+`--min-likeness` was; `buffalo_l` starts reading two faces as one person around 0.4. When on, it reads the report's
+leak block (see Scoring):
+
+```bash
+argus-proof gate eval_report.json --min-pass-rate 0 --max-leak 0.4
+# [FAIL] leak_max (face_leak): worst output face 0.620 >= 0.400 to a training face; 2/38 output face(s) at or over
+#        it, worst run-1-17 -> train/athlete_07.jpg (training identity 4, 14 image(s))
+```
+
+The check is on the **worst** output, never the mean. No leak block, no training set compared, or no face in the
+training set fails `leak_measurable`; a run whose outputs show no face passes (nothing can match a person). A fail
+carries the run-level code `face_leak`.
+
 The pass-rate lower bound uses a Wilson score interval (`argus_proof.stats`, no
 scipy), so acceptance is statistically defensible at small N. A configured metric
 that wasn't measured fails its check rather than passing silently.
@@ -674,7 +748,9 @@ Safety first, then: low identity/likeness/aesthetic → **forge** (training), lo
 **lens** + **grid**, low diversity → **grid**, borderline → **refine** (HITL). A pose collapse
 (`--min-pose-diversity`, off by default like the gate's) goes to **curator** when the training poses are themselves
 narrow or the outputs match their mix (a low coverage divergence): rebalance the dataset's poses and retrain.
-Otherwise to the **grid**: generation narrowed it. With a
+Otherwise to the **grid**: generation narrowed it. A training-face leak (`--max-leak`, off by default) goes to
+**curator** when the matched person has at least 3 training images and twice the mean per identity (cap the images
+per person, re-export and retrain), else to **forge**: the LoRA memorised someone it rarely saw, so train less. With a
 cross-run store it also surfaces the best checkpoint / LoRA weight — but only when
 the evidence separates a clear winner (non-overlapping CIs), never on a tie.
 
@@ -770,7 +846,8 @@ make pages     # the hosted demo's static export (web/, needs Node 22 and OPSEC_
 
 - **CI** runs via the shared [`argus-ci`](https://github.com/smk762/argus-ci) reusable workflow.
 - **Release** publishes to PyPI (OIDC trusted publishing) and GHCR on `v*` tags: the thin image and the `-score`
-  variant. The `-score` job runs `scripts/check_scorers.py` inside the image before pushing it. CI has no GPU, so
+  variant. The `-score` job runs `scripts/check_scorers.py` inside the image (piped in on stdin: the image carries no
+  source tree) before pushing it. CI has no GPU, so
   that proves the scorers import, not that they run on CUDA.
 - CI's `score-imports` job installs the `[score]` extra (CPU torch) and runs the same check, so a pin that resolves but
   won't import fails CI instead of quietly dropping a metric.

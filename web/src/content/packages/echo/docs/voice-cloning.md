@@ -38,7 +38,8 @@ and consent in depth; this page is what each engine does with what you send.
 - Each clip is standardised before the latents are computed: mono, resample, high-pass, VAD trim, denoise when
   the SNR is low, loudness normalisation. `/clone-voice` returns a report per clip.
   A clip with no detected speech (or under 0.5 s of it) is left out and reported as `skipped_no_speech`; if none is
-  left, the answer is `422`.
+  left, the answer is `422`. A clip that preprocessing fails on is used as uploaded, as with
+  `XTTS_PREPROCESS=0`, and reported as `preprocess_failed:<reason>` and `used_unprocessed`.
 
 ## Miso
 
@@ -53,7 +54,8 @@ and consent in depth; this page is what each engine does with what you send.
 
 ## Qwen3-TTS
 
-- `/clone-voice` takes one clip and stores the Base model's prompt.
+- `/clone-voice` takes one clip and stores the Base model's prompt. It takes WAV or FLAC only (up to 96 kHz,
+  `TTS_CLIP_MAX_SECONDS`, 60 s by default): convert MP3 or M4A first.
 - For a voice that doesn't exist, steer a CustomVoice speaker with a `voice_description` or an `instruction` (1.7B
   model only) instead of cloning.
 
@@ -82,10 +84,11 @@ address and the port:
 | `wyoming-qwen` | `10242` | text to speech (`tts`) | Qwen `POST /synthesise/stream` |
 | `wyoming-whisper` | `10243` | speech to text (`asr`) | Whisper `POST /transcribe` |
 
-- **Text to speech** advertises the engine's default speaker and, on XTTS and Miso, each stored clone as
-  `clone:<companion_id>`. Audio is streamed at the engine's `X-Sample-Rate`.
+- **Text to speech** advertises the engine's default speaker and each stored clone as
+  `clone:<companion_id>`. A clone with an owner is offered only when the bridge holds a token
+  (`WYOMING_XTTS_TOKEN`, `WYOMING_MISO_TOKEN` or `WYOMING_QWEN_TOKEN`, and that token's consumer must be the owner). Audio is streamed at the engine's `X-Sample-Rate`.
 - **Qwen sends its audio as one chunk at the end**: it renders the whole clip first, so the first audio arrives
-  only when the utterance is done, where XTTS and Miso start within a sentence. Qwen has no `GET /clones`, so the
+  only when the utterance is done, where XTTS and Miso start within a sentence. The
   bridge offers one built-in speaker, `WYOMING_QWEN_SPEAKER` (default `ryan`).
 - **Speech to text** buffers each utterance from `AudioStart` to `AudioStop` (Home Assistant does the endpointing),
   converts it to 16 kHz mono 16-bit, and posts one WAV to `/transcribe` with the language from the pipeline

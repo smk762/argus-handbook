@@ -8,9 +8,31 @@ argus-curator serve --cors --port 8101 --source-root /data/images --export-root 
 ```
 
 It binds `127.0.0.1` unless `--host` says otherwise. `--host 0.0.0.0` (what the
-Docker image runs) puts the scan, export and delete endpoints on the network with
-no authentication: a request with no `Origin` (curl) passes the write guard, so
-expose it only on a network you trust.
+Docker image runs) puts the API on the network, and then every write needs the API token.
+
+## API token
+
+Every route that isn't a read (any method but `GET`, `HEAD` and `OPTIONS`: scan, select, `/faces`, cancel, purge,
+`DELETE /scan/{id}`, delete, upload and export) needs `Authorization: Bearer $ARGUS_CURATOR_API_TOKEN`. A missing or
+wrong token is a `401`. With the variable unset those routes answer `503` naming it, unless the server binds
+loopback (`localhost`, `127.0.0.0/8`, `::1`): a plain `argus-curator serve` stays open with no setup. Once the variable
+is set the token is required on loopback too, which is what to do behind a reverse proxy or tunnel on the same host.
+The Docker image binds `0.0.0.0` inside the container, so **every Docker deployment needs the token**, even one
+published on `127.0.0.1`. `GET` routes need none, and `/health` reports `api_token_required`. Curator has no `/admin`
+route, so nothing is exempt.
+
+The token is read on every request, from the environment or the suite file (`argus_cortex.settings`), so rotating it
+needs no restart; `ARGUS_CURATOR_API_TOKEN` is also the name a caller's `argus_cortex.peers.peer_token("curator")`
+reads, so one suite-file line configures curator and its callers. The token travels in clear over plain HTTP: put a
+TLS reverse proxy in front of a server reached across a network. The check is argus-cortex's `server.api_token`, one
+app-wide dependency; why: [ADR 0014](adr/0014-require-a-service-token-for-write-routes-off-loopback.md), cortex
+[ADR-0012](https://github.com/smk762/argus-cortex/blob/dev/docs/adr/0012-services-bind-loopback-by-default-write-routes-need-a-service-token-off-loopback.md).
+
+`GET` routes (images, thumbnails, scan summaries, face and age data, the folder tree) need no token, including
+when `--host 0.0.0.0` publishes the port. That is deliberate ([ADR 0014](adr/0014-require-a-service-token-for-write-routes-off-loopback.md)):
+anyone who can reach the port can read the dataset. On a Docker deployment, or any bind that is not loopback,
+treat that as exposing the source root to the network. The same `Host` check below covers those reads, so a
+DNS-rebinding page cannot do it by pointing its own name at loopback.
 
 ## Roots, moves and deletes
 
@@ -43,23 +65,28 @@ since the stored path is data (see
 
 CORS is not a write boundary — `POST /upload` sends `multipart/form-data`, which
 browsers deliver with no preflight — so state-changing requests are additionally
-gated on `Origin`: it must be absent (curl, the CLI, server-to-server),
+gated on `Origin`, token or not: it must be absent (curl, the CLI, server-to-server),
 same-origin, or on the allow-list, else 403. `--cors-any` therefore permits
 anonymous reads from anywhere but no cross-site writes; name an origin with
 `--cors-origin` to let it write.
 
 Same-origin passes on its own only when the server is reached by an IP address
 or `localhost`. Under DNS rebinding a browser sends the attacker's DNS name as
-both `Origin` and `Host`, so a matching name proves nothing. A UI proxied onto
+both `Origin` and `Host`, so a matching name proves nothing. Every request,
+including `GET /image`, `/thumb`, `/scan/{id}`, `/scans` and `/folders`, is
+refused (403) unless `Host` is an IP literal (shorthand forms such as `127.1`
+included), `localhost`, or a name in `--trusted-host`. A UI proxied onto
 this server under a DNS name (`http://<LAN_HOST>:8101`) must list that name with
 `--trusted-host <LAN_HOST>` (`CURATOR_TRUSTED_HOSTS=<LAN_HOST>`, comma-separated,
-no port), or its writes get 403.
+no port), or its reads and its writes get 403. `--cors` does not authenticate
+anything: it allow-lists the localhost dev frontend for reads, and the
+write-guard still refuses a cross-site write.
 
 ## Routes
 
 | Route | Description |
 |---|---|
-| `GET  /health` | Liveness, as argus-cortex's `ServiceHealth` (`service`, `version`, `status`, `started_at`, `wire` with `manifest_version` and `speech_manifest_version`, `service_version`, `peer`, …) with curator's own fields beside it. `status` is `ok` whenever it answers: curator probes no detector server here (`GET /detectors` says which are configured). `GET /health?checks=0` is the same body, for container healthchecks and other services' probes. `faces` is true when `POST /faces` can run (InsightFace and MiVOLO). `minor_exposed` is the under-18 rule in use, `frame` or `overlap` (`ARGUS_CURATOR_MINOR_EXPOSED`). |
+| `GET  /health` | Liveness, as argus-cortex's `ServiceHealth` (`service`, `version`, `status`, `started_at`, `wire` with `manifest_version` and `speech_manifest_version`, `service_version`, `peer`, …) with curator's own fields beside it. `status` is `ok` whenever it answers: curator probes no detector server here (`GET /detectors` says which are configured). `GET /health?checks=0` is the same body, for container healthchecks and other services' probes. `api_token_required` says whether a write needs `ARGUS_CURATOR_API_TOKEN` now ([API token](#api-token)). `faces` is true when `POST /faces` can run (InsightFace and MiVOLO). `minor_exposed` is the under-18 rule in use, `frame` or `overlap` (`ARGUS_CURATOR_MINOR_EXPOSED`). |
 | `GET  /detectors` | `{ torch, cuda, clip, insightface, onnxruntime, fairface, mivolo, bodies, places365, garments, nudenet, erax, watermark, singguard, puppet, speech, dnsmos, speaker_model, … }` |
 | `POST /faces` | One image in memory (raw bytes or multipart), at most `CURATOR_MAX_UPLOAD_MB` (else 413). `{ source: mivolo, faces: [{ age_estimate_years, bbox }] }`. Writes nothing. |
 | `GET  /guard/policies` | Each SingGuard policy a scan can name: `{ singguard, policies: [{ name, recorded, source, text, error }] }` |
@@ -68,7 +95,7 @@ no port), or its writes get 403.
 | `GET  /scan/{scan_id}` | Cached summary, paginated via `?offset=&limit=` |
 | `GET  /thumb?path=<rel>&scan_id=<id>` | `image/webp` thumbnail from the mount, of the cropped frame when that scan cropped it |
 | `GET  /image?path=<rel>&scan_id=<id>` | Original image bytes, same containment as `/thumb` |
-| `POST /scan/{scan_id}/select` | Dry-run of the export filter, cap, ranking and split → `{total, kept, rank, train, held_out, rows: [{rel_path, abs_path, keep_reason, rank, split}]}`, kept rows first and best first. Writes nothing. See [Ranking, max_keep and splits](#ranking-max_keep-and-splits). A speech scan's rows carry `speaker_id` (and `consent_distance` under `speech.consent_record`, [consented voice binding](speech.md#consented-voice-binding)), and `speech` the hours kept ([Speech scans](speech.md#select-and-export)) |
+| `POST /scan/{scan_id}/select` | Dry-run of the export filter, cap, ranking and split → `{total, kept, rank, train, held_out, rows: [{rel_path, abs_path, kept, keep_reason, rank, split}]}`, kept rows first and best first. Read `kept` for whether a row is in the selection; `keep_reason` is why it was left out, empty when kept. Writes nothing. See [Ranking, max_keep and splits](#ranking-max_keep-and-splits). A speech scan's rows carry `speaker_id` (and `consent_distance` under `speech.consent_record`, [consented voice binding](speech.md#consented-voice-binding)), and `speech` the hours kept ([Speech scans](speech.md#select-and-export)) |
 | `POST /scan/{scan_id}/delete` | Delete source files in the scan (`rel_path` or `rel_paths`, all or nothing: a path not in the scan is a 404, a running scan a 409) and drop their rows → `{rel_paths, total}`. Any image needs `--allow-delete` / `CURATOR_ALLOW_DELETE=1` / `CURATOR_DEVMODE=1` (else 403 unless under-18 exposed); `/health` reports `delete_any` |
 | `POST /upload` | Multipart image upload (`files` + `folder`) into a folder under the source root. Each file is capped at `CURATOR_MAX_UPLOAD_MB` (default 50); a larger one is a 413 and nothing is saved |
 | `POST /export` | Structure-preserving transfer + manifest → `ExportResult`. A speech scan exports its clips, a `.txt` transcript beside each and `speech_manifest.jsonl` (`modality: speech`; needs `speech.corpus` and `speech.license`, or `speech.consent_record`) |
@@ -176,8 +203,11 @@ never the value. A puppet that is down or failing never fails the scan.
 through argus-cortex's `net.fetch`, and only to a host listed in
 `CURATOR_CAPTION_ALLOWED_HOSTS`, public or not (comma-separated `host`, any
 port, or `host:port`, e.g. `lens:8100`). Any other host, or any `caption_url`
-while the variable is empty, is refused with 400 before anything is transferred. A POST is never re-sent to a redirect; a hand-off that
-fails after the export leaves `captioned: false` and logs the host only. `carry_sidecars` and `run_stats` are
+while the variable is empty, is refused with 400 before anything is transferred. The POST carries lens's service
+token, `LENS_API_TOKEN` or else `ARGUS_LENS_API_TOKEN` (argus-cortex `peers.peer_auth_headers`), which a lens off
+loopback requires; it is kept back over plain `http://` to a host that is neither loopback nor listed in
+`ARGUS_PLAIN_HTTP_KEY_HOSTS` (so `http://lens:8100` needs `ARGUS_PLAIN_HTTP_KEY_HOSTS=lens`). A POST is never re-sent to a redirect; a hand-off that
+fails after the export leaves `captioned: false` and logs the host only. A `401` from lens is logged as a token that was missing (none set, or kept back over plain http) or didn't match lens's; a `503` as a lens with no `LENS_API_TOKEN` of its own (or a busy one). The token itself is never logged. `carry_sidecars` and `run_stats` are
 covered in [Sidecars and run stats](sidecars.md), and every filter field in its
 feature's page ([Face attributes](face-attributes.md), [Scene tags](scene-tags.md),
 [Garments](garments.md), [Nudity detection](nudity.md),
