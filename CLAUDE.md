@@ -2,7 +2,8 @@
 
 Guidance for AI agents working in this repo. This file holds only what no check catches. What a check enforces is in
 [INVARIANTS.md](INVARIANTS.md): a failing test or CI job there names its row. How a part works is in its module's
-header comment. Human-facing usage is in [README.md](README.md).
+header comment. Why a rule was chosen is in [docs/adr/](docs/adr/README.md). Human-facing usage is in
+[README.md](README.md).
 
 ## What this is
 
