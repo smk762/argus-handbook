@@ -281,7 +281,7 @@ function pngText(data) {
       if (translated === -1) throw new Malformed("PNG iTXt chunk missing translated keyword NUL separator");
       const text = body.subarray(translated + 1);
       out.push(printableRuns(body.subarray(0, translated)), compressed ? inflatedRuns(text) : printableRuns(text));
-    } else out.push(printableRuns(body));
+    } else out.push(scannedRuns(body));
   }
   return out.join("\n");
 }
