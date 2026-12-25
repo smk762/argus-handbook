@@ -60,7 +60,8 @@ raw HTML, inline styles, scripts and remote images.
 - Bad: `style` attributes are allowed (`style-src-attr 'unsafe-inline'`) for the tooltip's position (`csp.mjs` header).
 - Bad: raw HTML in a package's doc, such as a `<details>` block, is not rendered (smk762/argus-studio#169, Approach 3:
   "Drop raw HTML blocks").
-- Gap: `CLAUDE.md` still says the CSP has "no third-party origins", which #17 made untrue for the analytics script.
+- `CLAUDE.md` said the CSP has "no third-party origins" after #17 made that untrue for the analytics script. It now
+  names the one origin and points here (smk762/argus-handbook#94).
 
 ## When to revisit
 
