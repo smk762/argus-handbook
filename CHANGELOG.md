@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The opsec gate catches a private IPv4 address glued to a word (`HOST_10.…`, `ip10.…`) or inside a longer dotted run, which it used to pass.
+- The opsec gate reads what an SVG's percent-encoded `data:` URIs hold, and base64 ones with parameters or escapes. Only plain base64 was decoded before.
+- A published file that is not an image is decoded (UTF-16 with its byte order mark, gzip, brotli) before the opsec gate reads it, and one that is not text fails the gate. Such files were read as UTF-8 and passed.
+- A `$'`, `` $` `` or `$&` in a page's title or description stays text in its JSON-LD block. It was expanded as a replacement pattern, which could close the script early.
+
 ## [0.2.0] - 2026-12-25
 
 ### Changed

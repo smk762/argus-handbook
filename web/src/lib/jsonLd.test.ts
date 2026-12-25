@@ -56,4 +56,16 @@ describe("JSON-LD", () => {
     expect(html).toContain("\\u003c");
     expect(html).not.toMatch(/<script type="application\/ld\+json">[^<]*<tag>/);
   });
+
+  // Audit pack-argus-handbook-e8388d2959: the block goes in as it is, whatever `$` sequences a page's text has.
+  it("keeps replacement patterns in a title and description as text", () => {
+    const title = "Quote $' and $` and $& and $$";
+    const written = title.replace(/&/g, "&amp;").replace(/'/g, "&#x27;"); // as Next escapes it
+    const html = page(`<title>${written}</title><link rel="canonical" href="${SITE_URL}/setup/"/><meta name="description" content="${written}"/>`);
+    const out = withJsonLd(html);
+    const block = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(out)!;
+    const graph = JSON.parse(block[1])["@graph"] as Record<string, unknown>[];
+    expect(graph.find((node) => node["@type"] === "TechArticle")).toMatchObject({ headline: title, description: title });
+    expect(out.split(block[0]).join("")).toBe(html);
+  });
 });

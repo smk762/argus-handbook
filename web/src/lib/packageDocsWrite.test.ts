@@ -123,6 +123,8 @@ describe("docs:pull's write (writeAll)", () => {
     }
     expect(readFileSync(join(content, "README.md"), "utf8")).toBe("old readme");
     expect(readFileSync(join(content, "docs", "gone.md"), "utf8")).toBe("old page");
-    expect(readdirSync(root).some((name) => name.includes(".tmp-") || name.includes(".staging-"))).toBe(false);
+    // Staging copies sit beside the directories they replace, not at the top (pack-argus-handbook-871f2fe8b2).
+    const left = readdirSync(root, { recursive: true, encoding: "utf8" });
+    expect(left.filter((name) => name.includes(".tmp-") || name.includes(".staging-"))).toEqual([]);
   });
 });

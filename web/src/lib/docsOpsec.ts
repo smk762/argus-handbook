@@ -12,7 +12,7 @@
  * name nothing real. The denylist is never committed; CI passes it in through
  * the `DOCS_OPSEC_DENYLIST` secret (comma or newline separated).
  */
-import { imageOpsecFindings as imageFindings, opsecFindings as findings, parseDenylist as parse } from "../../scripts/opsec.mjs";
+import { fileOpsecFindings as fileFindings, imageOpsecFindings as imageFindings, opsecFindings as findings, parseDenylist as parse } from "../../scripts/opsec.mjs";
 
 export interface OpsecFinding {
   rule: "private-ip" | "link-local" | "home-path" | "server-path" | "email" | "denylist";
@@ -36,6 +36,11 @@ export function opsecFindings(text: string, denylist: string[]): OpsecFinding[] 
 /** Every opsec problem in the text an image carries (an SVG's source, EXIF/XMP/comments). */
 export function imageOpsecFindings(path: string, data: Buffer, denylist: string[]): OpsecFinding[] {
   return imageFindings(path, data, denylist);
+}
+
+/** Every opsec problem in a published file that is not an image. Throws on one that is not text it can read. */
+export function fileOpsecFindings(path: string, data: Buffer, denylist: string[]): OpsecFinding[] {
+  return fileFindings(path, data, denylist);
 }
 
 /**

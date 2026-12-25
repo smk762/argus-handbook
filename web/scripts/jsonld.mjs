@@ -148,7 +148,8 @@ export function withJsonLd(html) {
   if (!meta.canonical || /\bnoindex\b/i.test(meta.robots)) return html;
   const tag = jsonLdScript(jsonLdForPage(meta));
   if (!/<\/head>/i.test(html)) throw new Error("no </head> to put JSON-LD in");
-  return html.replace(/<\/head>/i, `${tag}</head>`);
+  // A function, so a `$'` or `$&` in a page's title is text, not a replacement pattern.
+  return html.replace(/<\/head>/i, (head) => tag + head);
 }
 
 function htmlFiles(dir) {
