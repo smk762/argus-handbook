@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The daily docs drift job closes its own "Package docs sync blocked" issue once the docs are in step again or import cleanly. #61 stayed open after the sync it reported had merged.
 - CI passes on a fork's or Dependabot's pull request, which GitHub gives no secrets: it warns and checks the docs against the built-in opsec patterns only. An empty `DOCS_OPSEC_DENYLIST` still fails every other run, the push to `dev` included.
 - robots.txt now carries `Content-Signal: search=yes, ai-input=yes, ai-train=yes`, matching dragonhound.dev: search, answer engines and AI training may use the docs.
 - The argus-iris docs are re-imported at its `dev` head (`0.6.1.dev4+g3b7eb56`). The package page had still been showing the previous import.
@@ -18,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A release workflow (#80): a `v*` tag gets its GitHub Release from `release.yml`, with the version's `CHANGELOG.md` section as the notes. The run fails if the tag and `web/package.json` disagree or the section is missing, and a re-run refreshes the notes of a Release that already exists. v0.1.0's was made by hand.
 - JSON-LD (`schema.org`) on every docs page: `WebSite` and `Organization` on each, a `WebPage` on the home page, and a `TechArticle` with breadcrumbs elsewhere. The block is written into the static HTML after the export, then hashed into the page CSP.
 - [LoRA datasets](https://docs.dragonhound.dev/setup/lora-datasets/): how argus-curator, argus-lens, argus-forge and argus-proof take a folder of images to a trained LoRA, naming kohya sd-scripts, OneTrainer, diffusers, SDXL and Flux.
 - argus-iris's installation guide under `/packages/iris/install/`, with per-platform prerequisites and a check that the install worked. The iris pages are re-imported with it, which also brings in ADRs 0011 to 0022.

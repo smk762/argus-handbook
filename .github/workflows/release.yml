@@ -1,0 +1,62 @@
+name: Release
+
+# On a v* tag: create the GitHub Release from the tag's CHANGELOG.md section.
+# The site is the published artifact, and deploy.yml deploys it from the same
+# tag, so nothing is built or uploaded here. The v0.1.0 Release was made by
+# hand (#80); without this a tag gets one only if someone remembers.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  # The tag names the version the site reports. A mismatch means the release
+  # steps in CLAUDE.md ("Deploy and release") were skipped.
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag matches web/package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(jq -r .version web/package.json)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match web/package.json version $version."
+            exit 1
+          fi
+
+  # The job from the package template (smk762/argus-pkg-template#24), without
+  # the build artifacts. Only this job can write.
+  github-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: verify
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A tag without a section fails here rather than publishing an empty Release.
+      - name: Extract release notes from CHANGELOG.md
+        run: sh .github/scripts/release-notes.sh "${GITHUB_REF_NAME#v}" CHANGELOG.md > notes.md
+      - name: Create or update the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # A re-run, or a Release made by hand: refresh its notes rather than failing.
+            gh release edit "$TAG" --notes-file notes.md
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md $prerelease
+          fi
