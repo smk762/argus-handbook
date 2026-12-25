@@ -29,10 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: cloudflare-pages
     timeout-minutes: 20
-    # On the job, so a skipped run never cancels a deploy.
+    # On the job, keyed by deploy target; never cancel an in-flight Pages upload.
     concurrency:
-      group: pages-${{ github.ref }}
-      cancel-in-progress: true
+      group: pages-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'prod' || github.event.workflow_run.head_branch || github.ref_name }}
+      cancel-in-progress: false
     defaults:
       run:
         working-directory: web
@@ -44,6 +44,22 @@ jobs:
           prod-from: tag
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # Production tag deploys must only publish a commit that has passed CI.
+      - id: verify-ci
+        if: steps.plan.outputs.go == 'true' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          passed=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&status=completed" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
+          if [ "${passed:-0}" -lt 1 ]; then
+            echo "::error::Refusing to deploy tag $REF_NAME: no successful CI workflow run for commit $HEAD_SHA."
+            exit 1
+          fi
 
       - if: steps.plan.outputs.go == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
