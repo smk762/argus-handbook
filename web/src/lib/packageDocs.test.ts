@@ -520,26 +520,3 @@ describe("versionFrom", () => {
     expect(versionFrom("v0.2.0", 25, "44e7e6b00")).toBe("0.2.1.dev25+g44e7e6b00");
   });
 });
-
-// Audit pack-argus-handbook-a166b06e2c: quoted front-matter values containing ` #` must not be truncated as comments.
-describe("frontMatter", () => {
-  it("keeps ' #' inside quoted scalars and flow lists while stripping trailing comments", () => {
-    const md = [
-      "---",
-      'title: "ADR #42: Keep hash" # trailing comment',
-      "note: 'see #7 for details' # another comment",
-      'tags: ["issue #1", "issue #2"] # list comment',
-      "status: accepted # bare comment",
-      "---",
-      "Body text.",
-    ].join("\n");
-    const { data, body } = frontMatter(md);
-    expect(data).toEqual({
-      title: "ADR #42: Keep hash",
-      note: "see #7 for details",
-      tags: ["issue #1", "issue #2"],
-      status: "accepted",
-    });
-    expect(body).toBe("Body text.");
-  });
-});

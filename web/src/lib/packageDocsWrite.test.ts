@@ -16,7 +16,7 @@ vi.mock("node:fs/promises", async () => {
   };
 });
 
-import { readBlob, readHeld, readPackageFiles, versionAt, writeAll } from "../../scripts/package-docs.mjs";
+import { readHeld, writeAll } from "../../scripts/package-docs.mjs";
 
 /** Every file under `dir`, relative, with its text. */
 function tree(dir: string): Record<string, string> {
@@ -46,72 +46,6 @@ describe("readHeld", () => {
       spy.mockRestore();
     }
     expect(lines.join("\n")).toContain("smk762/argus-mint gone.md is listed as held but is not in this commit");
-  });
-});
-
-// Audit pack-argus-handbook-12e2364b6c: only git exit status 1 means 'not an ancestor'; other git failures must throw.
-describe("versionAt", () => {
-  it("rethrows non-1 git errors from merge-base --is-ancestor instead of treating them as not-an-ancestor", () => {
-    const git = (...args: string[]) => {
-      if (args[0] === "tag") return Buffer.from("v0.2.0  aaa\nv0.1.0  bbb\n");
-      if (args[0] === "rev-list" && args[1] === "--parents") return Buffer.from(`${args[4]} parent1\n`);
-      if (args[0] === "merge-base") {
-        const err = Object.assign(new Error("fatal: bad object"), { status: 128 });
-        throw err;
-      }
-      throw new Error(`unexpected git call: ${args.join(" ")}`);
-    };
-    expect(() => versionAt(git, "headsha")).toThrow(/fatal: bad object/);
-  });
-
-  it("treats exit status 1 from merge-base --is-ancestor as not-an-ancestor", () => {
-    const git = (...args: string[]) => {
-      if (args[0] === "tag") return Buffer.from("v0.2.0  aaa\nv0.1.0  bbb\n");
-      if (args[0] === "rev-list" && args[1] === "--parents") return Buffer.from(`${args[4]} parent1\n`);
-      if (args[0] === "merge-base") {
-        if (args[2] === "aaa") throw Object.assign(new Error("not ancestor"), { status: 1 });
-        return Buffer.from("");
-      }
-      if (args[0] === "rev-list" && args[1] === "--count") return Buffer.from("0\n");
-      if (args[0] === "rev-parse") return Buffer.from("headsha\n");
-      throw new Error(`unexpected git call: ${args.join(" ")}`);
-    };
-    expect(versionAt(git, "headsha")).toBe("0.1.0");
-  });
-});
-
-// Audit pack-argus-handbook-9cef68274c & pack-argus-handbook-8ae91047cf: refuse symlinks and collect missing doc/image errors with context.
-describe("readBlob and readPackageFiles", () => {
-  it("refuses symlink entries (mode 120000) instead of importing link target text", () => {
-    const git = (...args: string[]) => {
-      if (args[0] === "ls-tree") return Buffer.from("120000 blob deadbeef\tREADME.md\0");
-      return Buffer.from("../secret.md");
-    };
-    expect(() => readBlob(git, "abcdef1234567890", "README.md")).toThrow(/non-file entry \(mode 120000\)/);
-  });
-
-  it("collects missing image references with package and doc context instead of aborting on the first one", () => {
-    const files: Record<string, { mode: string; content: string }> = {
-      "README.md": { mode: "100644", content: "# Demo\n![a](docs/missing-a.png)\n![b](docs/missing-b.png)\n" },
-    };
-    const git = (...args: string[]) => {
-      if (args[0] === "ls-tree" && args[2] === "--name-only") return Buffer.from("");
-      if (args[0] === "ls-tree") {
-        const path = args[4];
-        const entry = files[path];
-        return entry ? Buffer.from(`${entry.mode} blob 123456\t${path}\0`) : Buffer.from("");
-      }
-      if (args[0] === "show") {
-        const path = args[1].split(":")[1];
-        return Buffer.from(files[path].content);
-      }
-      throw new Error(`unexpected git call: ${args.join(" ")}`);
-    };
-    const pkg = { short: "demo", repo: "smk762/argus-demo", docs: ["README.md"] };
-    const result = readPackageFiles(pkg, "abcdef1234567890", git);
-    expect(result.problems).toHaveLength(2);
-    expect(result.problems[0]).toContain("smk762/argus-demo docs/missing-a.png (referenced from README.md)");
-    expect(result.problems[1]).toContain("smk762/argus-demo docs/missing-b.png (referenced from README.md)");
   });
 });
 

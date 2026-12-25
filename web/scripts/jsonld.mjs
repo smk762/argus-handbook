@@ -32,21 +32,20 @@ function decode(value) {
 /** @param {string} html @param {RegExp} re */
 function attr(html, re) {
   const match = re.exec(html);
-  return match ? decode(match[1] ?? match[2] ?? "") : "";
+  return match ? decode(match[1]) : "";
 }
 
 /** @param {string} html */
 export function pageMeta(html) {
-  const robots =
-    attr(html, /<meta\b[^>]*\bname=(?:"robots"|'robots')[^>]*\bcontent=(?:"([^"]*)"|'([^']*)')[^>]*>/i) ||
-    attr(html, /<meta\b[^>]*\bcontent=(?:"([^"]*)"|'([^']*)')[^>]*\bname=(?:"robots"|'robots')[^>]*>/i);
+  const robots = attr(html, /<meta\b[^>]*\bname=["']robots["'][^>]*\bcontent=["']([^"']*)["'][^>]*>/i)
+    || attr(html, /<meta\b[^>]*\bcontent=["']([^"']*)["'][^>]*\bname=["']robots["'][^>]*>/i);
   const canonical =
-    attr(html, /<link\b[^>]*\brel=(?:"canonical"|'canonical')[^>]*\bhref=(?:"([^"]+)"|'([^']+)')[^>]*>/i) ||
-    attr(html, /<link\b[^>]*\bhref=(?:"([^"]+)"|'([^']+)')[^>]*\brel=(?:"canonical"|'canonical')[^>]*>/i);
+    attr(html, /<link\b[^>]*\brel=["']canonical["'][^>]*\bhref=["']([^"']+)["'][^>]*>/i) ||
+    attr(html, /<link\b[^>]*\bhref=["']([^"']+)["'][^>]*\brel=["']canonical["'][^>]*>/i);
   const title = attr(html, /<title>([^<]*)<\/title>/i);
   const description =
-    attr(html, /<meta\b[^>]*\bname=(?:"description"|'description')[^>]*\bcontent=(?:"([^"]*)"|'([^']*)')[^>]*>/i) ||
-    attr(html, /<meta\b[^>]*\bcontent=(?:"([^"]*)"|'([^']*)')[^>]*\bname=(?:"description"|'description')[^>]*>/i);
+    attr(html, /<meta\b[^>]*\bname=["']description["'][^>]*\bcontent=["']([^"']*)["'][^>]*>/i) ||
+    attr(html, /<meta\b[^>]*\bcontent=["']([^"']*)["'][^>]*\bname=["']description["'][^>]*>/i);
   return { robots, canonical, title, description };
 }
 

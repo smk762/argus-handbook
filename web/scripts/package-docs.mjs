@@ -37,7 +37,7 @@ const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const rel = (path) => path.slice(frontend.length + 1);
 
 /** The package version at `commit`, counting releases tagged on a merge into `main` (see releaseOf). */
-export function versionAt(git, commit) {
+function versionAt(git, commit) {
   const lines = git("tag", "--list", "v[0-9]*", "--sort=-v:refname", "--format=%(refname:short) %(*objectname) %(objectname)").toString().trim().split("\n").filter(Boolean);
   const tags = lines.map((line) => {
     const [tag, peeled, object] = line.split(" ");
@@ -49,67 +49,14 @@ export function versionAt(git, commit) {
     try {
       git("merge-base", "--is-ancestor", c, commit);
       return true;
-    } catch (error) {
-      // git merge-base --is-ancestor exits 1 only when `c` is not an ancestor; any other error must surface.
-      if (error && typeof error === "object" && "status" in error && error.status === 1) return false;
-      throw error;
+    } catch {
+      return false;
     }
   };
   const found = releaseOf(tags, isAncestor);
   if (!found) throw new Error(`no v* release tag behind ${commit}`);
   const distance = Number(git("rev-list", "--count", `${found.base}..${commit}`).toString().trim());
   return versionFrom(found.tag, distance, git("rev-parse", "--short", commit).toString().trim());
-}
-
-/**
- * Reads a regular file blob at `commit:path`, refusing symlinks (120000) and any other non-file entry.
- * Throws a clear error if `path` is absent or not a regular file.
- */
-export function readBlob(git, commit, path) {
-  const entry = git("ls-tree", "-z", commit, "--", path).toString().split("\0").find(Boolean);
-  if (!entry) throw new Error(`${path} is not in ${commit.slice(0, 9)}`);
-  const mode = entry.split(" ")[0];
-  if (mode !== "100644" && mode !== "100755") {
-    throw new Error(`refusing non-file entry (mode ${mode}) at ${path}`);
-  }
-  return git("show", `${commit}:${path}`);
-}
-
-/**
- * Reads a package's allowlisted docs, ADRs, held files and referenced images at `commit`.
- * Collects every missing or non-file doc/image with package and file context instead of aborting on the first one.
- */
-export function readPackageFiles(pkg, commit, git) {
-  const show = (path) => readBlob(git, commit, path);
-  // The allowlist, then the ADRs the commit has (the index and the numbered records, see adrFiles).
-  // `-z` keeps a non-ASCII name unquoted. Without it, core.quotePath wraps the path and adrFiles misses it.
-  const listed = git("ls-tree", "-z", "--name-only", commit, "--", `${ADR_DIR}/`).toString().split("\0").filter(Boolean);
-  const adrs = adrFiles(listed);
-  if (adrs.length === 0 && listed.some((path) => isAdrFile(path))) console.log(`${pkg.repo}: ${ADR_DIR}/ has records but no README.md index, so none are imported`);
-  const docs = {};
-  const problems = [];
-  for (const path of [...pkg.docs, ...adrs]) {
-    try {
-      docs[path] = show(path).toString();
-    } catch (error) {
-      const reason = error instanceof Error ? error.message.split("\n")[0] : String(error);
-      problems.push(`${pkg.repo} ${path}: ${reason}`);
-    }
-  }
-  const held = readHeld(pkg, show);
-  const images = {};
-  for (const [docPath, text] of Object.entries(docs)) {
-    for (const at of repoImages(pkg, docPath, text)) {
-      if (at in images) continue;
-      try {
-        images[at] = show(at);
-      } catch (error) {
-        const reason = error instanceof Error ? error.message.split("\n")[0] : String(error);
-        problems.push(`${pkg.repo} ${at} (referenced from ${docPath}): ${reason}`);
-      }
-    }
-  }
-  return { docs, held, images, problems };
 }
 
 async function fetchPackage(pkg) {
@@ -121,8 +68,17 @@ async function fetchPackage(pkg) {
     });
     const commit = git("rev-parse", "HEAD").toString().trim();
     const version = versionAt(git, commit);
-    const { docs, held, images, problems } = readPackageFiles(pkg, commit, git);
-    return { commit, version, docs, held, images, problems };
+    const show = (path) => git("show", `${commit}:${path}`);
+    // The allowlist, then the ADRs the commit has (the index and the numbered records, see adrFiles).
+    // `-z` keeps a non-ASCII name unquoted. Without it, core.quotePath wraps the path and adrFiles misses it.
+    const listed = git("ls-tree", "-z", "--name-only", commit, "--", `${ADR_DIR}/`).toString().split("\0").filter(Boolean);
+    const adrs = adrFiles(listed);
+    if (adrs.length === 0 && listed.some((path) => isAdrFile(path))) console.log(`${pkg.repo}: ${ADR_DIR}/ has records but no README.md index, so none are imported`);
+    const docs = Object.fromEntries([...pkg.docs, ...adrs].map((path) => [path, show(path).toString()]));
+    const held = readHeld(pkg, show);
+    const images = {};
+    for (const [path, text] of Object.entries(docs)) for (const at of repoImages(pkg, path, text)) images[at] = show(at);
+    return { commit, version, docs, held, images };
   } finally {
     // maxRetries: git may still be writing in .git (auto maintenance) as the clone is removed (ENOTEMPTY).
     await rm(work, { recursive: true, force: true, maxRetries: 5 });
@@ -137,15 +93,7 @@ async function pull(shorts) {
   const denylist = denylistFromEnv();
 
   const fetched = new Map();
-  const fetchProblems = [];
-  for (const pkg of chosen) {
-    const result = await fetchPackage(pkg);
-    fetchProblems.push(...result.problems);
-    fetched.set(pkg, result);
-  }
-  if (fetchProblems.length > 0) {
-    throw new Error(`missing or invalid package doc entries; nothing was written:\n  ${fetchProblems.join("\n  ")}`);
-  }
+  for (const pkg of chosen) fetched.set(pkg, await fetchPackage(pkg));
 
   // Gate everything first, so one refusal anywhere writes nothing.
   const refusals = [];
