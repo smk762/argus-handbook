@@ -50,7 +50,8 @@ Branches are [cortex ADR-0005](https://github.com/smk762/argus-cortex/blob/dev/d
 - Bad: production moves only with a release. `/llms.txt` merged on 2026-12-14 and still answered 404 on the public
   site five days later, with `dev` 124 commits ahead of the last tag (#81).
 - Bad: a tag deploys the site but makes no GitHub Release; the first one was made by hand (#80).
-- Gap: `README.md` "Deploy" still describes the earlier arrangement, a production deploy from every `dev` commit.
+- Gap: `README.md` "Deploy" still described the earlier arrangement, a production deploy from every `dev` commit,
+  until smk762/argus-handbook#92 corrected it.
 
 ## When to revisit
 
