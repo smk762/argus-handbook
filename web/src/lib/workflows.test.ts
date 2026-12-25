@@ -1,0 +1,158 @@
+// Checks for the scheduled and deploy GitHub Actions workflows (docs-links.yml, docs-drift.yml, deploy.yml).
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const WORKFLOWS = join(__dirname, "..", "..", "..", ".github", "workflows");
+const DOCS_LINKS = join(WORKFLOWS, "docs-links.yml");
+const DOCS_DRIFT = join(WORKFLOWS, "docs-drift.yml");
+const DEPLOY = join(WORKFLOWS, "deploy.yml");
+
+describe.skipIf(!existsSync(DOCS_LINKS) && process.env.GITHUB_ACTIONS !== "true")("docs-links.yml", () => {
+  let tmp: string;
+  let bin: string;
+
+  beforeAll(() => {
+    tmp = mkdtempSync(join(tmpdir(), "handbook-links-wf-"));
+    bin = join(tmp, "bin");
+    mkdirSync(bin, { recursive: true });
+    // Minimal gh stand-in: returns `null` for `.[0].number` on empty list (matching real jq) and empty for `// empty`.
+    writeFileSync(
+      join(bin, "gh"),
+      [
+        "#!/bin/sh",
+        'if [ "$1" = "issue" ] && [ "$2" = "list" ]; then',
+        '  case "$*" in',
+        '    *"// empty"*) exit 0 ;;',
+        '    *) echo "null"; exit 0 ;;',
+        "  esac",
+        "fi",
+        'printf "%s\\n" "$*" > "$FAKE_GH_LOG"',
+      ].join("\n"),
+    );
+    chmodSync(join(bin, "gh"), 0o755);
+  });
+
+  afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+  const issueStepScript = () => {
+    const text = readFileSync(DOCS_LINKS, "utf8");
+    return text.split("if: failure() && steps.check.outcome == 'failure'")[1].split("run: |\n")[1].replace(/^ {10}/gm, "");
+  };
+
+  // Audit pack-argus-handbook-85f64fcba2: when no tracking issue exists, gh issue create must run (never gh issue comment null).
+  it("creates a tracking issue on first failure instead of commenting on null", () => {
+    const log = join(tmp, "gh-create.log");
+    writeFileSync(join(tmp, "links.txt"), "BROKEN https://example.invalid/404\n");
+    const res = spawnSync("sh", ["-e", "-c", issueStepScript()], {
+      env: {
+        ...process.env,
+        PATH: `${bin}${delimiter}${process.env.PATH}`,
+        RUNNER_TEMP: tmp,
+        FAKE_GH_LOG: log,
+        GITHUB_SERVER_URL: "https://github.com",
+        GITHUB_REPOSITORY: "smk762/argus-handbook",
+        GITHUB_RUN_ID: "123",
+      },
+      encoding: "utf8",
+    });
+    expect(res.status, res.stderr).toBe(0);
+    const args = readFileSync(log, "utf8");
+    expect(args).toContain("issue create");
+    expect(args).not.toContain("issue comment null");
+  });
+
+  // Audit pack-argus-handbook-5cb9e418ed: when the check fails without BROKEN lines, the issue body falls back to the raw output.
+  it("falls back to full output in the issue body when there are no BROKEN lines", () => {
+    const log = join(tmp, "gh-fallback.log");
+    writeFileSync(join(tmp, "links.txt"), "TypeError: fetch failed\n");
+    const res = spawnSync("sh", ["-e", "-c", issueStepScript()], {
+      env: {
+        ...process.env,
+        PATH: `${bin}${delimiter}${process.env.PATH}`,
+        RUNNER_TEMP: tmp,
+        FAKE_GH_LOG: log,
+        GITHUB_SERVER_URL: "https://github.com",
+        GITHUB_REPOSITORY: "smk762/argus-handbook",
+        GITHUB_RUN_ID: "124",
+      },
+      encoding: "utf8",
+    });
+    expect(res.status, res.stderr).toBe(0);
+    const args = readFileSync(log, "utf8");
+    expect(args).toContain("TypeError: fetch failed");
+  });
+});
+
+describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true")("docs-drift.yml", () => {
+  // Audit pack-argus-handbook-ddd8c295bc: a failed git ls-remote must fail the compare step rather than report up to date.
+  it("fails the compare step when git ls-remote fails", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "handbook-drift-wf-"));
+    try {
+      const bin = join(tmp, "bin");
+      mkdirSync(bin, { recursive: true });
+      writeFileSync(join(bin, "git"), "#!/bin/sh\nexit 128\n");
+      chmodSync(join(bin, "git"), 0o755);
+      // Self-contained jq stand-in so the test does not depend on system jq being installed.
+      writeFileSync(
+        join(bin, "jq"),
+        [
+          "#!/bin/sh",
+          'case "$2" in',
+          '  *keys_unsorted*) echo "demo" ;;',
+          '  *.repo) echo "smk762/demo" ;;',
+          '  *.commit) echo "aaaa" ;;',
+          "esac",
+        ].join("\n"),
+      );
+      chmodSync(join(bin, "jq"), 0o755);
+      const outFile = join(tmp, "github_output");
+      writeFileSync(outFile, "");
+
+      const text = readFileSync(DOCS_DRIFT, "utf8");
+      const compareScript = text.split("- id: compare")[1].split("run: |\n")[1].split("\n\n      - ")[0].replace(/^ {10}/gm, "");
+      const res = spawnSync("bash", ["-e", "-c", compareScript], {
+        cwd: tmp,
+        env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, GITHUB_OUTPUT: outFile },
+        encoding: "utf8",
+      });
+      expect(res.status).not.toBe(0);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  // Audit pack-argus-handbook-b5e966a462: never blindly force-push over human commits on chore/docs-sync.
+  it("fetches origin/$BRANCH and guards against overwriting human commits or identical docs", () => {
+    const text = readFileSync(DOCS_DRIFT, "utf8");
+    expect(text).not.toContain('git push --force origin "$BRANCH"');
+    expect(text).toContain('git fetch origin "$BRANCH"');
+    expect(text).toContain("--force-with-lease=");
+  });
+
+  // Audit pack-argus-handbook-190ea7d425: scope GH_TOKEN to gh steps only and run npm ci --ignore-scripts.
+  it("does not expose GH_TOKEN at job level or run npm lifecycle scripts", () => {
+    const text = readFileSync(DOCS_DRIFT, "utf8");
+    const jobHeader = text.split("    steps:")[0];
+    expect(jobHeader).not.toContain("GH_TOKEN:");
+    expect(text).toContain("npm ci --ignore-scripts");
+  });
+});
+
+describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("deploy.yml", () => {
+  // Audit pack-argus-handbook-fae7d7bae9: production tag deploys must verify a successful CI run first.
+  it("gates production tag deploys on a successful CI workflow run", () => {
+    const text = readFileSync(DEPLOY, "utf8");
+    expect(text).toContain("id: verify-ci");
+    expect(text).toContain("actions/workflows/ci.yml/runs");
+  });
+
+  // Audit pack-argus-handbook-c289c01776: never cancel an in-flight Pages deploy, and key concurrency by target.
+  it("sets cancel-in-progress to false and does not key concurrency solely on github.ref", () => {
+    const text = readFileSync(DEPLOY, "utf8");
+    expect(text).toContain("cancel-in-progress: false");
+    expect(text).not.toContain("group: pages-${{ github.ref }}\n");
+  });
+});
