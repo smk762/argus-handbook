@@ -174,7 +174,7 @@ jobs:
 
       # The issue above is this job's own, so it also closes it: #61 stayed open
       # for days after the sync it reported had gone through (#85).
-      - if: steps.compare.outputs.moved == '' || steps.check.outcome == 'success'
+      - if: steps.compare.outputs.moved == '' || (steps.check.outcome == 'success' && steps.pr.outcome == 'success')
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
