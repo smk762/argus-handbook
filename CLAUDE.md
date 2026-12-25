@@ -2,7 +2,8 @@
 
 Guidance for AI agents working in this repo. This file holds only what no check catches. What a check enforces is in
 [INVARIANTS.md](INVARIANTS.md): a failing test or CI job there names its row. How a part works is in its module's
-header comment. Human-facing usage is in [README.md](README.md).
+header comment. Why a rule was chosen is in [docs/adr/](docs/adr/README.md). Human-facing usage is in
+[README.md](README.md).
 
 ## What this is
 
@@ -64,7 +65,9 @@ node web/vendor/dh/sync-shared.mjs --check . --against https://dragonhound.dev/b
 - **Static export only** (`output: "export"`). No server build, route handlers, middleware,
   `headers()`/`redirects()` in next.config, or runtime config. Redirects go in `public/_redirects`, headers in
   `scripts/csp.mjs`'s `HEADERS` (written to `out/_headers`).
-- **CSP is generated at build time** (`scripts/csp.mjs`), with no third-party origins. The only script we add is the
+- **CSP is generated at build time** (`scripts/csp.mjs`). Its one third-party origin is the Cloudflare Web Analytics
+  script Cloudflare adds at the edge ([ADR-0006](docs/adr/0006-static-export-only-with-a-build-time-hash-csp-and-no-raw-html.md));
+  add no other. The only script we add is the
   external theme script. No `dangerouslySetInnerHTML`, no `rehype-raw`, no inline `<script>`, no remote images.
   JSON-LD is written into the exported HTML by `scripts/jsonld.mjs` after `next build` (data, not a running script);
   `csp.mjs` then hashes that block with the rest.

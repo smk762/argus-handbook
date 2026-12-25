@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Architecture decision records for this repo (#52): `docs/adr/` holds the index, cortex's template and ADRs 0001 to 0010, backfilled from `CLAUDE.md`, `INVARIANTS.md` and merged PRs. Each is `proposed` until a person accepts it.
 - A release workflow (#80): a `v*` tag gets its GitHub Release from `release.yml`, with the version's `CHANGELOG.md` section as the notes. The run fails if the tag and `web/package.json` disagree or the section is missing, and a re-run refreshes the notes of a Release that already exists. v0.1.0's was made by hand.
 - JSON-LD (`schema.org`) on every docs page: `WebSite` and `Organization` on each, a `WebPage` on the home page, and a `TechArticle` with breadcrumbs elsewhere. The block is written into the static HTML after the export, then hashed into the page CSP.
 - [LoRA datasets](https://docs.dragonhound.dev/setup/lora-datasets/): how argus-curator, argus-lens, argus-forge and argus-proof take a folder of images to a trained LoRA, naming kohya sd-scripts, OneTrainer, diffusers, SDXL and Flux.
