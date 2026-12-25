@@ -220,6 +220,21 @@ describe("fileOpsecFindings", () => {
     expect(() => rules("a.br", Buffer.from("not brotli"))).toThrow();
     expect(() => rules("a.gz", gzipSync(Buffer.alloc(5 * 1024 * 1024, 0x41)))).toThrow(/inflates past/);
   });
+
+  // From the review of #95: decompressing a file must not hide what its content doesn't show.
+  it("reads a gzip header, and refuses bytes after the compressed data", () => {
+    const plain = gzipSync("ok");
+    const header = Buffer.from(plain.subarray(0, 10));
+    header[3] = 0x08; // FNAME: a NUL-terminated file name follows the header
+    const named = (name: string) => Buffer.concat([header, Buffer.from(`${name}\0`), plain.subarray(10)]);
+    expect(rules("a.txt.gz", named("/home/alice/a.txt"))).toEqual([["home-path", 2]]);
+    expect(rules("a.txt.gz", named("a.txt"))).toEqual([]);
+    expect(rules("a.txt.gz", Buffer.concat([plain, plain]))).toEqual([]); // two members are one valid file
+    const tail = Buffer.from("/home/alice");
+    expect(() => rules("a.txt.br", Buffer.concat([brotliCompressSync("ok"), tail]))).toThrow(/bytes after its compressed data/);
+    expect(() => rules("a.txt.gz", Buffer.concat([plain, Buffer.alloc(2), tail]))).toThrow(/bytes after its compressed data/);
+    expect(() => rules("a.txt.gz", Buffer.concat([plain, tail]))).toThrow();
+  });
 });
 
 describe("imageOpsecFindings", () => {
