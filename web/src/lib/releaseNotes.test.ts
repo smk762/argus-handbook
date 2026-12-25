@@ -35,6 +35,10 @@ const CHANGELOG = `# Changelog
 ### Added
 
 - The first thing.
+
+[Unreleased]: https://github.com/smk762/argus-handbook/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/smk762/argus-handbook/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/smk762/argus-handbook/releases/tag/v0.1.0
 `;
 
 // A container that mounts only web/ (CLAUDE.md, Commands) has no .github to read; CI always has it.
@@ -65,6 +69,14 @@ describe.skipIf(!existsSync(SCRIPT) && process.env.GITHUB_ACTIONS !== "true")("r
 
   it("never prints the unreleased entries for a version", () => {
     expect(notes("0.2.0").stdout).not.toContain("Not released yet");
+  });
+
+  // Audit pack-argus-handbook-bb9e1d2c2c: trailing Keep a Changelog link definitions must not leak into the last version's notes.
+  it("excludes trailing link-reference definitions from the last version's notes", () => {
+    const res = notes("0.1.0");
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe("### Added\n\n- The first thing.\n");
+    expect(res.stdout).not.toContain("[0.1.0]:");
   });
 
   it("gives contents: write to the github-release job only, and runs this script there", () => {

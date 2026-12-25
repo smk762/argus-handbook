@@ -502,4 +502,12 @@ describe("imageOpsecFindings", () => {
     const fiveStreams = Buffer.concat([oneMiB, oneMiB, oneMiB, oneMiB, oneMiB]);
     expect(() => imageOpsecFindings("note.bin", fiveStreams, [])).toThrow(/inflates past/);
   });
+
+  // Audit pack-argus-handbook-59060360fc: unknown or private PNG chunks must inflate compressed payloads too.
+  it("inflates compressed text inside unknown or private PNG chunks", () => {
+    const secret = deflateSync(Buffer.from("host 192.168.4.2"));
+    expect(secret.includes(Buffer.from("192.168.4.2"))).toBe(false);
+    expect(imageOpsecFindings("a.png", png(chunk("prVt", secret)), []).map((f) => f.rule)).toEqual(["private-ip"]);
+    expect(imageOpsecFindings("a.png", png(chunk("caBX", secret)), []).map((f) => f.rule)).toEqual(["private-ip"]);
+  });
 });
