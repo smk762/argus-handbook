@@ -6,7 +6,8 @@ name: Package docs drift
 # (`npm run docs:check` and the vitest suite, which holds the opsec gate, the
 # registry and every in-site link and anchor), and open or update one PR from
 # `chore/docs-sync` into dev. If the opsec gate refuses a doc, nothing is
-# written; open or update one issue instead, so the fix lands upstream.
+# written; open or update one issue instead, so the fix lands upstream. The next
+# run that finds the docs in step, or imports them cleanly, closes that issue.
 #
 # A PR opened or pushed with GITHUB_TOKEN does not trigger other workflows, so
 # ci.yml will not run on it by itself. As argus-cull's curator drift job does
@@ -140,4 +141,17 @@ jobs:
             gh issue comment "$number" --body "$body"
           else
             gh issue create --title "$title" --body "$body"
+          fi
+
+      # The issue above is this job's own, so it also closes it: #61 stayed open
+      # for days after the sync it reported had gone through (#85).
+      - if: steps.compare.outputs.moved == '' || steps.check.outcome == 'success'
+        env:
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HOW: ${{ steps.compare.outputs.moved == '' && 'every package is at its recorded commit' || 'the docs re-imported at each dev HEAD and passed the checks' }}
+        run: |
+          title="Package docs sync blocked"
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue close "$number" --comment "No longer blocked: $HOW. Run: $RUN"
           fi
