@@ -167,24 +167,24 @@ class InflateCap extends Error {
   }
 }
 
-/** @param {Buffer} data @param {boolean} gzip @param {number} [maxOutputLength] */
-function inflateCapped(data, gzip, maxOutputLength = INFLATE_CAP) {
+/** Runs a decompressor, naming the cap when that is what stopped it. */
+function capped(decompress) {
   try {
-    return (gzip ? gunzipSync : inflateSync)(data, { ...INFLATE, maxOutputLength });
+    return decompress();
   } catch (error) {
     if (error && error.code === "ERR_BUFFER_TOO_LARGE") throw new InflateCap();
     throw error;
   }
 }
 
+/** @param {Buffer} data @param {boolean} gzip @param {number} [maxOutputLength] */
+function inflateCapped(data, gzip, maxOutputLength = INFLATE_CAP) {
+  return capped(() => (gzip ? gunzipSync : inflateSync)(data, { ...INFLATE, maxOutputLength }));
+}
+
 /** @param {Buffer} data @param {boolean} gzip @param {number} maxOutputLength */
 function inflateCappedInfo(data, gzip, maxOutputLength) {
-  try {
-    return (gzip ? gunzipSync : inflateSync)(data, { ...INFLATE, maxOutputLength, info: true });
-  } catch (error) {
-    if (error && error.code === "ERR_BUFFER_TOO_LARGE") throw new InflateCap();
-    throw error;
-  }
+  return capped(() => (gzip ? gunzipSync : inflateSync)(data, { ...INFLATE, maxOutputLength, info: true }));
 }
 
 /** The printable runs of zlib data, inflated; data that won't inflate fails closed via Malformed so the whole file is scanned. */
@@ -462,18 +462,26 @@ export function imageOpsecFindings(path, data, denylist) {
 
 /**
  * The text of a published file that is not an image: UTF-8, UTF-16 with a byte
- * order mark, or either of them gzipped or in a `.br` file. Anything else (a
- * PDF, an archive, UTF-16 without its mark) throws, so the gate fails on a file
+ * order mark, or either of them gzipped (its header included) or in a `.br`
+ * file. Anything else (a PDF, an archive, UTF-16 without its mark, bytes after
+ * the compressed data) throws, so the gate fails on a file
  * it cannot read rather than passing it.
  * @param {string} path
  * @param {Buffer} data
  * @returns {string}
  */
 export function fileText(path, data) {
+  const gzip = data.subarray(0, 2).equals(GZIP);
   let bytes = data;
-  if (data.subarray(0, 2).equals(GZIP)) bytes = inflateCapped(data, true);
   // Brotli has no signature, so only the name tells.
-  else if (/\.br$/i.test(path)) bytes = brotliDecompressSync(data, { maxOutputLength: INFLATE_CAP });
+  if (gzip || /\.br$/i.test(path)) {
+    const { buffer, engine } = capped(() =>
+      gzip ? gunzipSync(data, { ...INFLATE, info: true }) : brotliDecompressSync(data, { maxOutputLength: INFLATE_CAP, info: true }),
+    );
+    // Node drops what follows the stream (for gzip, only after zero padding; else it throws).
+    if (engine.bytesWritten !== data.length) throw new Error(`${path} has bytes after its compressed data, which the opsec gate can't read`);
+    bytes = buffer;
+  }
   let text;
   if (bytes[0] === 0xff && bytes[1] === 0xfe) text = new TextDecoder("utf-16le").decode(bytes);
   else if (bytes[0] === 0xfe && bytes[1] === 0xff) text = new TextDecoder("utf-16be").decode(bytes);
@@ -481,7 +489,8 @@ export function fileText(path, data) {
   if (text === undefined || text.includes("\0")) {
     throw new Error(`${path} is not text the opsec gate can read: publish it as UTF-8 text, or teach scripts/opsec.mjs its format`);
   }
-  return text;
+  // A gzip header can name the original file and hold a comment, which the content doesn't show.
+  return gzip ? `${text}\n${printableRuns(data)}` : text;
 }
 
 /**

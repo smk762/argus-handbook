@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The opsec gate reads a gzip file's header, which can hold the original file name, and refuses a gzip or brotli file with bytes after its compressed data. #95 read only the decompressed content.
 - The opsec gate catches a private IPv4 address glued to a word (`HOST_10.…`, `ip10.…`) or inside a longer dotted run, which it used to pass.
 - The opsec gate reads what an SVG's percent-encoded `data:` URIs hold, and base64 ones with parameters or escapes. Only plain base64 was decoded before.
 - A published file that is not an image is decoded (UTF-16 with its byte order mark, gzip, brotli) before the opsec gate reads it, and one that is not text fails the gate. Such files were read as UTF-8 and passed.
