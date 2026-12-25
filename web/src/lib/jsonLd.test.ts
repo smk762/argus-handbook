@@ -68,4 +68,16 @@ describe("JSON-LD", () => {
     expect(graph.find((node) => node["@type"] === "TechArticle")).toMatchObject({ headline: title, description: title });
     expect(out.split(block[0]).join("")).toBe(html);
   });
+
+  // Audit pack-argus-handbook-66a10009ef: double-quoted attributes must not truncate at an apostrophe (nor single-quoted at ").
+  it("keeps apostrophes and opposite quotes inside meta descriptions", () => {
+    const html = page(
+      `<title>Argus · Argus docs</title><link rel="canonical" href="${SITE_URL}/setup/"/><meta name="description" content="Docs for the package's own docs"/>`,
+    );
+    expect(pageMeta(html).description).toBe("Docs for the package's own docs");
+    const single = page(
+      `<title>Argus · Argus docs</title><link rel='canonical' href='${SITE_URL}/setup/'/><meta name='description' content='Say "hi" to Argus'/>`,
+    );
+    expect(pageMeta(single).description).toBe('Say "hi" to Argus');
+  });
 });

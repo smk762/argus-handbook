@@ -291,9 +291,26 @@ export function adrFiles(paths) {
   return [ADR_INDEX, ...records];
 }
 
-/** A YAML scalar or flow list as front matter writes one (`accepted`, `2026-11-28`, `[3, 4]`), with any ` # comment` dropped. */
+/** Strips an unquoted YAML `# comment` (at start or after whitespace) without truncating inside single or double quotes. */
+function stripYamlComment(raw) {
+  let quote = null;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (quote) {
+      if (quote === '"' && ch === "\\") i++;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === "#" && (i === 0 || /\s/.test(raw[i - 1]))) {
+      return raw.slice(0, i).trim();
+    }
+  }
+  return raw.trim();
+}
+
+/** A YAML scalar or flow list as front matter writes one (`accepted`, `2026-11-28`, `[3, 4]`), with any unquoted ` # comment` dropped. */
 function yamlValue(raw) {
-  const value = raw.replace(/\s+#.*$/, "").trim();
+  const value = stripYamlComment(raw);
   const list = /^\[(.*)\]$/.exec(value);
   if (list) return list[1].split(",").map((item) => yamlValue(item)).filter((item) => item !== "");
   return value.replace(/^(["'])(.*)\1$/, "$2");
