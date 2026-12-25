@@ -177,18 +177,23 @@ function capped(decompress) {
   }
 }
 
-/** @param {Buffer} data @param {boolean} gzip */
-function inflateCapped(data, gzip) {
-  return capped(() => (gzip ? gunzipSync : inflateSync)(data, INFLATE));
+/** @param {Buffer} data @param {boolean} gzip @param {number} [maxOutputLength] */
+function inflateCapped(data, gzip, maxOutputLength = INFLATE_CAP) {
+  return capped(() => (gzip ? gunzipSync : inflateSync)(data, { ...INFLATE, maxOutputLength }));
 }
 
-/** The printable runs of zlib data, inflated; data that won't inflate is read as it is, rather than passing. */
+/** @param {Buffer} data @param {boolean} gzip @param {number} maxOutputLength */
+function inflateCappedInfo(data, gzip, maxOutputLength) {
+  return capped(() => (gzip ? gunzipSync : inflateSync)(data, { ...INFLATE, maxOutputLength, info: true }));
+}
+
+/** The printable runs of zlib data, inflated; data that won't inflate fails closed via Malformed so the whole file is scanned. */
 function inflatedRuns(data) {
   try {
     return printableRuns(inflateCapped(data, false));
   } catch (error) {
     if (error instanceof InflateCap) throw error;
-    return printableRuns(data);
+    throw new Malformed("compressed PNG text failed to inflate");
   }
 }
 
@@ -196,17 +201,24 @@ function inflatedRuns(data) {
  * The text of every zlib or gzip stream that starts anywhere in data, inflated
  * as far as it goes: a file the parsers cannot follow may still hold
  * compressed text (zTXt, iTXt, iCCP, a .svgz), which raw bytes never show.
+ * Total inflated output across the whole scan is capped at INFLATE_CAP, and
+ * offsets already consumed by a valid stream are skipped.
  */
 function compressedRuns(data) {
   const out = [];
+  let remaining = INFLATE_CAP;
   for (let at = 0; at + 2 < data.length; at++) {
     const gzip = data[at] === 0x1f && data[at + 1] === 0x8b && data[at + 2] === 0x08;
     // A zlib header: deflate, a window of at most 32 KiB, no preset dictionary, and the check bits.
     const zlib = (data[at] & 0x0f) === 8 && data[at] >> 4 <= 7 && !(data[at + 1] & 0x20) && ((data[at] << 8) | data[at + 1]) % 31 === 0;
     if (!gzip && !zlib) continue;
+    if (remaining <= 0) throw new InflateCap();
     try {
-      const runs = printableRuns(inflateCapped(data.subarray(at), gzip));
+      const { buffer, engine } = inflateCappedInfo(data.subarray(at), gzip, remaining);
+      remaining -= buffer.length;
+      const runs = printableRuns(buffer);
       if (runs) out.push(runs);
+      if (engine.bytesWritten > 1) at += engine.bytesWritten - 1;
     } catch (error) {
       if (error instanceof InflateCap) throw error;
       // Not a stream after all.
@@ -253,14 +265,20 @@ function pngText(data) {
     }
     if (PNG_PIXELS.has(type)) continue;
     if (type === "zTXt" || type === "iCCP") {
-      // name, NUL, compression method, then zlib data (the text, or an ICC profile whose desc/cprt tags carry names).
+      // name, NUL, compression method (0 = deflate), then zlib data (the text, or an ICC profile whose desc/cprt tags carry names).
       const nul = body.indexOf(0);
+      if (nul === -1 || nul + 2 > body.length || body[nul + 1] !== 0) {
+        throw new Malformed(`PNG ${type} chunk missing NUL separator or valid compression method`);
+      }
       out.push(printableRuns(body.subarray(0, nul)), inflatedRuns(body.subarray(nul + 2)));
     } else if (type === "iTXt") {
       const nul = body.indexOf(0);
+      if (nul === -1 || nul + 3 > body.length) throw new Malformed("PNG iTXt chunk missing NUL separator or compression header");
       const compressed = body[nul + 1] === 1;
       const lang = body.indexOf(0, nul + 3);
+      if (lang === -1) throw new Malformed("PNG iTXt chunk missing language NUL separator");
       const translated = body.indexOf(0, lang + 1);
+      if (translated === -1) throw new Malformed("PNG iTXt chunk missing translated keyword NUL separator");
       const text = body.subarray(translated + 1);
       out.push(printableRuns(body.subarray(0, translated)), compressed ? inflatedRuns(text) : printableRuns(text));
     } else out.push(printableRuns(body));

@@ -33,15 +33,16 @@ jobs:
       - id: check
         run: |
           set -o pipefail
-          node scripts/check-links.mjs | tee "$RUNNER_TEMP/links.txt"
+          node scripts/check-links.mjs 2>&1 | tee "$RUNNER_TEMP/links.txt"
 
       - if: failure() && steps.check.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           title="docs: broken external links"
+          details="$(grep BROKEN "$RUNNER_TEMP/links.txt" || cat "$RUNNER_TEMP/links.txt")"
           body="$(printf 'The scheduled link check found broken links (%s):\n\n```\n%s\n```\n' \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            "$(grep BROKEN "$RUNNER_TEMP/links.txt")")"
-          n="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')"
+            "$details")"
+          n="$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq 'first(.[] | select(.title == "docs: broken external links") | .number) // empty')"
           if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh issue create --title "$title" --body "$body"; fi

@@ -480,4 +480,26 @@ describe("imageOpsecFindings", () => {
     expect(svg.includes(Buffer.from("192.168.4.2"))).toBe(false);
     expect(imageOpsecFindings("a.svg", svg, []).map((f) => f.rule)).toEqual(["private-ip"]);
   });
+
+  // Audit pack-argus-handbook-6c09557510: malformed PNG zTXt/iCCP/iTXt chunks without NUL separators must fail closed.
+  it("fails closed on PNG zTXt, iCCP and iTXt chunks missing NUL separators", () => {
+    const secret = deflateSync(Buffer.from("host 192.168.4.2"));
+    expect(secret.includes(Buffer.from("192.168.4.2"))).toBe(false);
+    expect(imageOpsecFindings("a.png", png(chunk("zTXt", Buffer.concat([Buffer.from("Comment"), secret]))), []).map((f) => f.rule)).toEqual([
+      "private-ip",
+    ]);
+    expect(imageOpsecFindings("a.png", png(chunk("iCCP", Buffer.concat([Buffer.from("ICC"), secret]))), []).map((f) => f.rule)).toEqual([
+      "private-ip",
+    ]);
+    expect(imageOpsecFindings("a.png", png(chunk("iTXt", Buffer.concat([Buffer.from("XML"), secret]))), []).map((f) => f.rule)).toEqual([
+      "private-ip",
+    ]);
+  });
+
+  // Audit pack-argus-handbook-a4090c5df6: compressedRuns shares one inflate output budget across all streams in a file.
+  it("caps total inflated output across multiple streams in compressedRuns", () => {
+    const oneMiB = deflateSync(Buffer.alloc(1024 * 1024, 0x41));
+    const fiveStreams = Buffer.concat([oneMiB, oneMiB, oneMiB, oneMiB, oneMiB]);
+    expect(() => imageOpsecFindings("note.bin", fiveStreams, [])).toThrow(/inflates past/);
+  });
 });
