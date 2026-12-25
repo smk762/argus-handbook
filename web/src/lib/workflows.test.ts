@@ -139,6 +139,12 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
     expect(jobHeader).not.toContain("GH_TOKEN:");
     expect(text).toContain("npm ci --ignore-scripts");
   });
+
+  // Audit pack-argus-handbook-2426b1ac91: close the blocked issue only once the PR step succeeds when packages moved.
+  it("closes the blocked issue only after the pr step succeeds when packages moved", () => {
+    const text = readFileSync(DOCS_DRIFT, "utf8");
+    expect(text).toContain("steps.compare.outputs.moved == '' || (steps.check.outcome == 'success' && steps.pr.outcome == 'success')");
+  });
 });
 
 describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("deploy.yml", () => {
