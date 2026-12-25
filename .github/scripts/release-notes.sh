@@ -9,10 +9,12 @@ set -eu
 version="$1"
 changelog="$2"
 
-# From the line after the version's heading to the next version's, without the
-# blank lines before the first entry.
+# From the line after the version's heading to the next version's or a trailing
+# link-reference definition block, without leading or trailing blank lines.
 notes=$(awk -v head="## [${version}]" \
-  'index($0, head) == 1 {found = 1; next} found && /^## \[/ {exit} found' "$changelog" | sed -e '/./,$!d')
+  'index($0, head) == 1 {found = 1; next} found && (/^## \[/ || /^\[[^]]+\]:[[:space:]]/) {exit} found' "$changelog" \
+  | sed -e '/./,$!d' \
+  | awk 'NF {last = NR} {lines[NR] = $0} END {for (i = 1; i <= last; i++) print lines[i]}')
 
 if [ -z "$notes" ]; then
   echo "::error::$changelog has no section for ${version}" >&2

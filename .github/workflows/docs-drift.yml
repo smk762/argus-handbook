@@ -35,7 +35,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      GH_TOKEN: ${{ github.token }}
       BRANCH: chore/docs-sync
     defaults:
       run:
@@ -47,12 +46,17 @@ jobs:
 
       - id: compare
         run: |
+          set -o pipefail
           moved=""
           for short in $(jq -r '.packages | keys_unsorted[]' schema/docs.json); do
             repo=$(jq -r ".packages[\"$short\"].repo" schema/docs.json)
             recorded=$(jq -r ".packages[\"$short\"].commit" schema/docs.json)
             head=$(git ls-remote "https://github.com/$repo" refs/heads/dev | cut -f1)
-            if [ -n "$head" ] && [ "$head" != "$recorded" ]; then
+            if [ -z "$head" ]; then
+              echo "::error::git ls-remote returned no refs/heads/dev for $repo"
+              exit 1
+            fi
+            if [ "$head" != "$recorded" ]; then
               echo "$short: ${recorded:0:9} -> ${head:0:9}"
               moved="$moved $short"
             fi
@@ -68,7 +72,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - if: steps.compare.outputs.moved != ''
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - id: pull
         if: steps.compare.outputs.moved != ''
@@ -80,33 +84,57 @@ jobs:
           set -o pipefail
           npm run docs:pull 2>&1 | tee "$RUNNER_TEMP/pull.log"
 
-      - id: check
+      - id: lint
         if: steps.compare.outputs.moved != '' && steps.pull.outcome == 'success'
+        continue-on-error: true
+        run: |
+          npm run lint
+          npm run typecheck
+
+      - id: check
+        if: steps.compare.outputs.moved != '' && steps.pull.outcome == 'success' && steps.lint.outcome == 'success'
         continue-on-error: true
         env:
           DOCS_OPSEC_DENYLIST: ${{ secrets.DOCS_OPSEC_DENYLIST }}
         run: |
           npm run docs:check
-          npm run lint
-          npm run typecheck
           npm test
 
       - id: pr
         if: steps.compare.outputs.moved != '' && steps.check.outcome == 'success'
         env:
+          GH_TOKEN: ${{ github.token }}
           MOVED: ${{ steps.compare.outputs.moved }}
         run: |
           if git diff --quiet -- schema/docs.json; then
             echo "Nothing changed after the pull."
             exit 0
           fi
+          bot_email="41898282+github-actions[bot]@users.noreply.github.com"
+          remote_sha=""
+          if git fetch origin "$BRANCH" 2>/dev/null; then
+            remote_sha=$(git rev-parse "origin/$BRANCH")
+            if git diff --quiet "origin/$BRANCH" -- schema/docs.json src/content/packages public/package-docs; then
+              echo "origin/$BRANCH already has the same synced docs; leaving it untouched."
+              exit 0
+            fi
+            last_author=$(git log -1 --format='%ae' "origin/$BRANCH")
+            if [ "$last_author" != "$bot_email" ]; then
+              echo "::notice::origin/$BRANCH has a non-bot commit ($last_author); skipping push so human commits are not overwritten."
+              exit 0
+            fi
+          fi
           summary=$(jq -r '.packages | to_entries[] | "- \(.value.package) \(.value.version) @ \(.value.commit[0:7])"' schema/docs.json)
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "$bot_email"
           git switch -C "$BRANCH"
           git add schema/docs.json src/content/packages public/package-docs
           git commit -m "chore(docs): sync package docs to dev HEAD ($MOVED)"
-          git push --force origin "$BRANCH"
+          if [ -n "$remote_sha" ]; then
+            git push --force-with-lease="refs/heads/$BRANCH:$remote_sha" origin "$BRANCH"
+          else
+            git push origin "$BRANCH"
+          fi
           body="Re-imports the package docs at each package's current \`dev\` HEAD (moved: $MOVED). \`docs:check\`, lint, typecheck and the vitest suite (opsec gate, registry, in-site links and anchors) passed in the drift job.
 
           $summary
@@ -120,8 +148,9 @@ jobs:
             gh pr create --base dev --head "$BRANCH" --title "chore(docs): sync package docs to dev HEAD" --body "$body"
           fi
 
-      - if: steps.compare.outputs.moved != '' && (steps.pull.outcome == 'failure' || steps.check.outcome == 'failure')
+      - if: steps.compare.outputs.moved != '' && (steps.pull.outcome == 'failure' || steps.lint.outcome == 'failure' || steps.check.outcome == 'failure')
         env:
+          GH_TOKEN: ${{ github.token }}
           MOVED: ${{ steps.compare.outputs.moved }}
           WHY: ${{ steps.pull.outcome == 'failure' && 'docs:pull refused the import (the opsec gate, or a file missing from a package) and wrote nothing' || 'the re-imported docs failed docs:check, lint, typecheck or the tests' }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -145,8 +174,9 @@ jobs:
 
       # The issue above is this job's own, so it also closes it: #61 stayed open
       # for days after the sync it reported had gone through (#85).
-      - if: steps.compare.outputs.moved == '' || steps.check.outcome == 'success'
+      - if: steps.compare.outputs.moved == '' || (steps.check.outcome == 'success' && steps.pr.outcome == 'success')
         env:
+          GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           HOW: ${{ steps.compare.outputs.moved == '' && 'every package is at its recorded commit' || 'the docs re-imported at each dev HEAD and passed the checks' }}
         run: |

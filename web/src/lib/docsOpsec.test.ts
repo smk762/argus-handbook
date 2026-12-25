@@ -220,6 +220,21 @@ describe("fileOpsecFindings", () => {
     expect(() => rules("a.br", Buffer.from("not brotli"))).toThrow();
     expect(() => rules("a.gz", gzipSync(Buffer.alloc(5 * 1024 * 1024, 0x41)))).toThrow(/inflates past/);
   });
+
+  // From the review of #95: decompressing a file must not hide what its content doesn't show.
+  it("reads a gzip header, and refuses bytes after the compressed data", () => {
+    const plain = gzipSync("ok");
+    const header = Buffer.from(plain.subarray(0, 10));
+    header[3] = 0x08; // FNAME: a NUL-terminated file name follows the header
+    const named = (name: string) => Buffer.concat([header, Buffer.from(`${name}\0`), plain.subarray(10)]);
+    expect(rules("a.txt.gz", named("/home/alice/a.txt"))).toEqual([["home-path", 2]]);
+    expect(rules("a.txt.gz", named("a.txt"))).toEqual([]);
+    expect(rules("a.txt.gz", Buffer.concat([plain, plain]))).toEqual([]); // two members are one valid file
+    const tail = Buffer.from("/home/alice");
+    expect(() => rules("a.txt.br", Buffer.concat([brotliCompressSync("ok"), tail]))).toThrow(/bytes after its compressed data/);
+    expect(() => rules("a.txt.gz", Buffer.concat([plain, Buffer.alloc(2), tail]))).toThrow(/bytes after its compressed data/);
+    expect(() => rules("a.txt.gz", Buffer.concat([plain, tail]))).toThrow();
+  });
 });
 
 describe("imageOpsecFindings", () => {
@@ -464,5 +479,35 @@ describe("imageOpsecFindings", () => {
     for (let i = 0; i < 4; i++) svg = Buffer.from(`<svg><image href="data:image/svg+xml;base64,${svg.toString("base64")}"/></svg>`);
     expect(svg.includes(Buffer.from("192.168.4.2"))).toBe(false);
     expect(imageOpsecFindings("a.svg", svg, []).map((f) => f.rule)).toEqual(["private-ip"]);
+  });
+
+  // Audit pack-argus-handbook-6c09557510: malformed PNG zTXt/iCCP/iTXt chunks without NUL separators must fail closed.
+  it("fails closed on PNG zTXt, iCCP and iTXt chunks missing NUL separators", () => {
+    const secret = deflateSync(Buffer.from("host 192.168.4.2"));
+    expect(secret.includes(Buffer.from("192.168.4.2"))).toBe(false);
+    expect(imageOpsecFindings("a.png", png(chunk("zTXt", Buffer.concat([Buffer.from("Comment"), secret]))), []).map((f) => f.rule)).toEqual([
+      "private-ip",
+    ]);
+    expect(imageOpsecFindings("a.png", png(chunk("iCCP", Buffer.concat([Buffer.from("ICC"), secret]))), []).map((f) => f.rule)).toEqual([
+      "private-ip",
+    ]);
+    expect(imageOpsecFindings("a.png", png(chunk("iTXt", Buffer.concat([Buffer.from("XML"), secret]))), []).map((f) => f.rule)).toEqual([
+      "private-ip",
+    ]);
+  });
+
+  // Audit pack-argus-handbook-a4090c5df6: compressedRuns shares one inflate output budget across all streams in a file.
+  it("caps total inflated output across multiple streams in compressedRuns", () => {
+    const oneMiB = deflateSync(Buffer.alloc(1024 * 1024, 0x41));
+    const fiveStreams = Buffer.concat([oneMiB, oneMiB, oneMiB, oneMiB, oneMiB]);
+    expect(() => imageOpsecFindings("note.bin", fiveStreams, [])).toThrow(/inflates past/);
+  });
+
+  // Audit pack-argus-handbook-59060360fc: unknown or private PNG chunks must inflate compressed payloads too.
+  it("inflates compressed text inside unknown or private PNG chunks", () => {
+    const secret = deflateSync(Buffer.from("host 192.168.4.2"));
+    expect(secret.includes(Buffer.from("192.168.4.2"))).toBe(false);
+    expect(imageOpsecFindings("a.png", png(chunk("prVt", secret)), []).map((f) => f.rule)).toEqual(["private-ip"]);
+    expect(imageOpsecFindings("a.png", png(chunk("caBX", secret)), []).map((f) => f.rule)).toEqual(["private-ip"]);
   });
 });

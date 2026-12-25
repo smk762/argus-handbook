@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The opsec gate reads a gzip file's header, which can hold the original file name, and refuses a gzip or brotli file with bytes after its compressed data. #95 read only the decompressed content.
 - The opsec gate catches a private IPv4 address glued to a word (`HOST_10.…`, `ip10.…`) or inside a longer dotted run, which it used to pass.
 - The opsec gate reads what an SVG's percent-encoded `data:` URIs hold, and base64 ones with parameters or escapes. Only plain base64 was decoded before.
 - A published file that is not an image is decoded (UTF-16 with its byte order mark, gzip, brotli) before the opsec gate reads it, and one that is not text fails the gate. Such files were read as UTF-8 and passed.
@@ -74,7 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docs:pull` writes all or nothing: every package's docs and images are staged beside their folders, swapped in only once all are written, and the record last; an error at any step (a disk error, a path that leaves its folder, a bad page) puts back the folders and record as they were, instead of leaving them deleted, half-written or out of step with the record.
 - The workflows pin `actions/checkout` and `actions/setup-node` to a full commit SHA (the tag in a comment), so a repointed tag can't change what CI runs.
 
-- The docs opsec gate reads every file under `src/app` and `src/content`, not only `.md`, `.mdx`, `.ts` and `.tsx`: a `.js`, `.json`, `.yaml`, `.txt`, `.svg` or `.css` source is checked too. Only tests and binary assets (images, icons, fonts) are skipped.
+- The docs opsec gate reads every file under `src/app`, `src/content` and `web/public`, not only `.md`, `.mdx`, `.ts` and `.tsx`: `.js`, `.json`, `.yaml`, `.txt`, `.css` and other text files are checked as text, images and icons (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.avif`, `.ico`, `.svg`, `.svgz`) are scanned for metadata or source, and only tests and font files (`.woff`, `.woff2`, `.ttf`, `.otf`) are skipped.
 - GPU host: immich-ml under argus-iris describes what iris 0.2.1 ships (`adapter: external`, `evict_by: stop`, the policy rule and `IRIS_AGENT_CONTAINERS`) instead of planned support. argus-iris is public, so its issue is linked again (#25).
 - Link previews: every page now has a 1200×630 card image (`web/src/app/opengraph-image.tsx`, drawn at build time and served as `image/png`) and a `summary_large_image` card. The home page's title no longer repeats the site name ("Argus docs · Argus docs"), and pages keep the site name and type in their Open Graph tags.
 

@@ -522,6 +522,29 @@ describe("versionFrom", () => {
   });
 });
 
+// Audit pack-argus-handbook-a166b06e2c: quoted front-matter values containing ` #` must not be truncated as comments.
+describe("frontMatter", () => {
+  it("keeps ' #' inside quoted scalars and flow lists while stripping trailing comments", () => {
+    const md = [
+      "---",
+      'title: "ADR #42: Keep hash" # trailing comment',
+      "note: 'see #7 for details' # another comment",
+      'tags: ["issue #1", "issue #2"] # list comment',
+      "status: accepted # bare comment",
+      "---",
+      "Body text.",
+    ].join("\n");
+    const { data, body } = frontMatter(md);
+    expect(data).toEqual({
+      title: "ADR #42: Keep hash",
+      note: "see #7 for details",
+      tags: ["issue #1", "issue #2"],
+      status: "accepted",
+    });
+    expect(body).toBe("Body text.");
+  });
+});
+
 // Audit pack-argus-handbook-efdf71cda2: image syntax inside fenced code blocks or inline code spans is not a real image.
 describe("repoImages", () => {
   const pkg = { package: "argus-demo", repo: "smk762/argus-demo", short: "demo", docs: ["README.md"] };

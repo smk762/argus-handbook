@@ -167,23 +167,33 @@ class InflateCap extends Error {
   }
 }
 
-/** @param {Buffer} data @param {boolean} gzip */
-function inflateCapped(data, gzip) {
+/** Runs a decompressor, naming the cap when that is what stopped it. */
+function capped(decompress) {
   try {
-    return (gzip ? gunzipSync : inflateSync)(data, INFLATE);
+    return decompress();
   } catch (error) {
     if (error && error.code === "ERR_BUFFER_TOO_LARGE") throw new InflateCap();
     throw error;
   }
 }
 
-/** The printable runs of zlib data, inflated; data that won't inflate is read as it is, rather than passing. */
+/** @param {Buffer} data @param {boolean} gzip @param {number} [maxOutputLength] */
+function inflateCapped(data, gzip, maxOutputLength = INFLATE_CAP) {
+  return capped(() => (gzip ? gunzipSync : inflateSync)(data, { ...INFLATE, maxOutputLength }));
+}
+
+/** @param {Buffer} data @param {boolean} gzip @param {number} maxOutputLength */
+function inflateCappedInfo(data, gzip, maxOutputLength) {
+  return capped(() => (gzip ? gunzipSync : inflateSync)(data, { ...INFLATE, maxOutputLength, info: true }));
+}
+
+/** The printable runs of zlib data, inflated; data that won't inflate fails closed via Malformed so the whole file is scanned. */
 function inflatedRuns(data) {
   try {
     return printableRuns(inflateCapped(data, false));
   } catch (error) {
     if (error instanceof InflateCap) throw error;
-    return printableRuns(data);
+    throw new Malformed("compressed PNG text failed to inflate");
   }
 }
 
@@ -191,17 +201,24 @@ function inflatedRuns(data) {
  * The text of every zlib or gzip stream that starts anywhere in data, inflated
  * as far as it goes: a file the parsers cannot follow may still hold
  * compressed text (zTXt, iTXt, iCCP, a .svgz), which raw bytes never show.
+ * Total inflated output across the whole scan is capped at INFLATE_CAP, and
+ * offsets already consumed by a valid stream are skipped.
  */
 function compressedRuns(data) {
   const out = [];
+  let remaining = INFLATE_CAP;
   for (let at = 0; at + 2 < data.length; at++) {
     const gzip = data[at] === 0x1f && data[at + 1] === 0x8b && data[at + 2] === 0x08;
     // A zlib header: deflate, a window of at most 32 KiB, no preset dictionary, and the check bits.
     const zlib = (data[at] & 0x0f) === 8 && data[at] >> 4 <= 7 && !(data[at + 1] & 0x20) && ((data[at] << 8) | data[at + 1]) % 31 === 0;
     if (!gzip && !zlib) continue;
+    if (remaining <= 0) throw new InflateCap();
     try {
-      const runs = printableRuns(inflateCapped(data.subarray(at), gzip));
+      const { buffer, engine } = inflateCappedInfo(data.subarray(at), gzip, remaining);
+      remaining -= buffer.length;
+      const runs = printableRuns(buffer);
       if (runs) out.push(runs);
+      if (engine.bytesWritten > 1) at += engine.bytesWritten - 1;
     } catch (error) {
       if (error instanceof InflateCap) throw error;
       // Not a stream after all.
@@ -248,17 +265,23 @@ function pngText(data) {
     }
     if (PNG_PIXELS.has(type)) continue;
     if (type === "zTXt" || type === "iCCP") {
-      // name, NUL, compression method, then zlib data (the text, or an ICC profile whose desc/cprt tags carry names).
+      // name, NUL, compression method (0 = deflate), then zlib data (the text, or an ICC profile whose desc/cprt tags carry names).
       const nul = body.indexOf(0);
+      if (nul === -1 || nul + 2 > body.length || body[nul + 1] !== 0) {
+        throw new Malformed(`PNG ${type} chunk missing NUL separator or valid compression method`);
+      }
       out.push(printableRuns(body.subarray(0, nul)), inflatedRuns(body.subarray(nul + 2)));
     } else if (type === "iTXt") {
       const nul = body.indexOf(0);
+      if (nul === -1 || nul + 3 > body.length) throw new Malformed("PNG iTXt chunk missing NUL separator or compression header");
       const compressed = body[nul + 1] === 1;
       const lang = body.indexOf(0, nul + 3);
+      if (lang === -1) throw new Malformed("PNG iTXt chunk missing language NUL separator");
       const translated = body.indexOf(0, lang + 1);
+      if (translated === -1) throw new Malformed("PNG iTXt chunk missing translated keyword NUL separator");
       const text = body.subarray(translated + 1);
       out.push(printableRuns(body.subarray(0, translated)), compressed ? inflatedRuns(text) : printableRuns(text));
-    } else out.push(printableRuns(body));
+    } else out.push(scannedRuns(body));
   }
   return out.join("\n");
 }
@@ -439,18 +462,26 @@ export function imageOpsecFindings(path, data, denylist) {
 
 /**
  * The text of a published file that is not an image: UTF-8, UTF-16 with a byte
- * order mark, or either of them gzipped or in a `.br` file. Anything else (a
- * PDF, an archive, UTF-16 without its mark) throws, so the gate fails on a file
+ * order mark, or either of them gzipped (its header included) or in a `.br`
+ * file. Anything else (a PDF, an archive, UTF-16 without its mark, bytes after
+ * the compressed data) throws, so the gate fails on a file
  * it cannot read rather than passing it.
  * @param {string} path
  * @param {Buffer} data
  * @returns {string}
  */
 export function fileText(path, data) {
+  const gzip = data.subarray(0, 2).equals(GZIP);
   let bytes = data;
-  if (data.subarray(0, 2).equals(GZIP)) bytes = inflateCapped(data, true);
   // Brotli has no signature, so only the name tells.
-  else if (/\.br$/i.test(path)) bytes = brotliDecompressSync(data, { maxOutputLength: INFLATE_CAP });
+  if (gzip || /\.br$/i.test(path)) {
+    const { buffer, engine } = capped(() =>
+      gzip ? gunzipSync(data, { ...INFLATE, info: true }) : brotliDecompressSync(data, { maxOutputLength: INFLATE_CAP, info: true }),
+    );
+    // Node drops what follows the stream (for gzip, only after zero padding; else it throws).
+    if (engine.bytesWritten !== data.length) throw new Error(`${path} has bytes after its compressed data, which the opsec gate can't read`);
+    bytes = buffer;
+  }
   let text;
   if (bytes[0] === 0xff && bytes[1] === 0xfe) text = new TextDecoder("utf-16le").decode(bytes);
   else if (bytes[0] === 0xfe && bytes[1] === 0xff) text = new TextDecoder("utf-16be").decode(bytes);
@@ -458,7 +489,8 @@ export function fileText(path, data) {
   if (text === undefined || text.includes("\0")) {
     throw new Error(`${path} is not text the opsec gate can read: publish it as UTF-8 text, or teach scripts/opsec.mjs its format`);
   }
-  return text;
+  // A gzip header can name the original file and hold a comment, which the content doesn't show.
+  return gzip ? `${text}\n${printableRuns(data)}` : text;
 }
 
 /**
