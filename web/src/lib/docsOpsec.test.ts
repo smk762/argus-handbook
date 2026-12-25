@@ -2,9 +2,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { deflateSync, gzipSync } from "node:zlib";
+import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
 
-import { gateDenylist, imageOpsecFindings, opsecFindings, parseDenylist } from "./docsOpsec";
+import { fileOpsecFindings, gateDenylist, imageOpsecFindings, opsecFindings, parseDenylist } from "./docsOpsec";
 
 describe("opsecFindings", () => {
   it("passes placeholders, loopback and container paths", () => {
@@ -22,6 +22,21 @@ describe("opsecFindings", () => {
       (f) => f.rule,
     );
     expect(rules).toEqual(["private-ip", "private-ip", "private-ip", "private-ip", "link-local", "private-ip", "link-local"]);
+  });
+
+  // Audit pack-argus-handbook-341e33b7a7: only a digit bounds an address, and every window of a dotted run is tried.
+  it("refuses a private address glued to a word, inside a longer dotted run or ending a sentence", () => {
+    for (const [text, match] of [
+      ["HOST_192.168.1.5", "192.168.1.5"],
+      ["ip10.0.0.3", "10.0.0.3"],
+      ["10.1.2.3_node", "10.1.2.3"],
+      ["1.192.168.1.1", "192.168.1.1"],
+      ["8.8.8.8.10.0.0.5", "10.0.0.5"],
+      ["The host is 192.168.1.5.", "192.168.1.5"],
+    ]) {
+      expect(opsecFindings(text, []), text).toEqual([{ rule: "private-ip", match, line: 1 }]);
+    }
+    for (const text of ["210.0.0.5", "10.0.0.1234", "10.0.0.256", "ip8.8.8.8", "v10.4.1"]) expect(opsecFindings(text, []), text).toEqual([]);
   });
 
   it("refuses home and host-mount paths and emails, with the line", () => {
@@ -167,10 +182,44 @@ describe("published docs opsec gate", () => {
   for (const file of PUBLISHED.flatMap(files)) {
     it(relative(ROOT, file), () => {
       const findings =
-        gateKind(file) === "image" ? imageOpsecFindings(file, readFileSync(file), denylist()) : opsecFindings(readFileSync(file, "utf8"), denylist());
+        gateKind(file) === "image" ? imageOpsecFindings(file, readFileSync(file), denylist()) : fileOpsecFindings(file, readFileSync(file), denylist());
       expect(findings).toEqual([]);
     });
   }
+});
+
+// Audit pack-argus-handbook-45e26d2e18: a file that is not an image is decoded before it is read, or refused.
+describe("fileOpsecFindings", () => {
+  const text = '{"ok": 1}\n{"host": "192.168.4.2", "dir": "/home/alice"}';
+  const rules = (name: string, data: Buffer) => fileOpsecFindings(name, data, []).map((f) => [f.rule, f.line]);
+  const le = Buffer.from(`\ufeff${text}`, "utf16le");
+
+  it("reads UTF-8, UTF-16, gzip and brotli, with the line", () => {
+    for (const [name, data] of [
+      ["a.json", Buffer.from(text)],
+      ["a.json", le],
+      ["a.json", Buffer.from(le).swap16()],
+      ["a.json.gz", gzipSync(text)],
+      ["a.json.gz", gzipSync(le)],
+      ["a.json.br", brotliCompressSync(text)],
+    ] as const) {
+      expect(rules(name, data), name).toEqual([["private-ip", 2], ["home-path", 2]]);
+    }
+    for (const data of [Buffer.from("día → ok"), Buffer.from("\ufeffdía → ok", "utf16le"), gzipSync("ok"), Buffer.alloc(0)]) expect(rules("a.txt", data)).toEqual([]);
+  });
+
+  it("refuses a file it can't read as text", () => {
+    for (const [name, data] of [
+      ["a.pdf", Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.from([0xe2, 0xe3, 0xcf, 0xd3])])],
+      ["a.zip", Buffer.from("PK\x03\x04\0\0")],
+      ["no-mark.txt", Buffer.from(text, "utf16le")],
+      ["a.tar.gz", gzipSync(Buffer.from("name\0\0"))],
+    ] as const) {
+      expect(() => rules(name, data), name).toThrow(/not text the opsec gate can read/);
+    }
+    expect(() => rules("a.br", Buffer.from("not brotli"))).toThrow();
+    expect(() => rules("a.gz", gzipSync(Buffer.alloc(5 * 1024 * 1024, 0x41)))).toThrow(/inflates past/);
+  });
 });
 
 describe("imageOpsecFindings", () => {
@@ -261,6 +310,34 @@ describe("imageOpsecFindings", () => {
     expect(imageOpsecFindings("a.svg", svg(`data:image/svg+xml;base64,${inner}`), []).map((f) => f.rule)).toEqual(["private-ip"]);
     const clean = jpeg(segment(0xe0, "JFIF\0")).toString("base64");
     expect(imageOpsecFindings("a.svg", svg(`data:image/jpeg;base64,${clean}`), [])).toEqual([]);
+  });
+
+  // Audit pack-argus-handbook-db142c0a23: a data URI need not be base64, and base64 can be percent-encoded too.
+  it("reads percent-encoded data URIs in an SVG, however they are quoted", () => {
+    const rules = (svg: string) => imageOpsecFindings("a.svg", Buffer.from(svg), []).map((f) => f.rule);
+    const inner = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"><text>/home/alice someone@realmail.net</text></svg>');
+    const spaced = "%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Ctext%3E%2Fhome%2Falice someone%40realmail.net%3C/text%3E%3C/svg%3E";
+    for (const svg of [
+      `<svg><image href="data:image/svg+xml,${inner}"/></svg>`,
+      `<svg><image href='data:image/svg+xml;charset=utf-8,${inner}'/></svg>`,
+      `<svg><image href="data:image/svg+xml;utf8,${spaced}"/></svg>`,
+      `<svg><style>a{background:url(data:image/svg+xml,${inner})}</style></svg>`,
+      `<svg><g style="background:url(&quot;data:image/svg+xml,${spaced}&quot;)"/></svg>`,
+      `<svg><a href="data:,${encodeURIComponent("/home/alice someone@realmail.net")}"/></svg>`,
+      `<svg><image href="data:image/svg+xml,${encodeURIComponent(`<svg><image href="data:image/svg+xml,${inner}"/></svg>`)}"/></svg>`,
+    ]) {
+      expect(rules(svg), svg).toEqual(["home-path", "email"]);
+    }
+    expect(rules(`<svg width="100%"><image href="data:image/svg+xml,${encodeURIComponent("<svg><text>/data/models</text></svg>")}"/></svg>`)).toEqual([]);
+  });
+
+  it("reads a base64 data URI that is percent-encoded or has parameters", () => {
+    // The first bytes give a "/" in base64, so the payload has an escape before the EXIF.
+    const photo = jpeg(segment(0xe1, "Exif\0\0 /Users/alice/Pictures")).toString("base64");
+    expect(photo.indexOf("/")).toBeLessThan(4);
+    for (const uri of [`data:image/jpeg;base64,${encodeURIComponent(photo)}`, `data:image/jpeg;name=a.jpg;base64,${photo}`]) {
+      expect(imageOpsecFindings("a.svg", Buffer.from(`<svg><image href="${uri}"/></svg>`), []).map((f) => f.rule), uri).toEqual(["home-path"]);
+    }
   });
 
   it("scans every printable run of a format it cannot parse", () => {

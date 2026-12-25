@@ -17,9 +17,12 @@
 /** @typedef {"private-ip" | "link-local" | "home-path" | "server-path" | "email" | "denylist"} OpsecRule */
 /** @typedef {{ rule: OpsecRule, match: string, line: number }} OpsecFinding */
 
-import { constants as zlibConstants, gunzipSync, inflateSync } from "node:zlib";
+import { isUtf8 } from "node:buffer";
+import { brotliDecompressSync, constants as zlibConstants, gunzipSync, inflateSync } from "node:zlib";
 
-const IPV4 = /\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g;
+// Only a digit bounds an address, so one glued to a word (`HOST_10.0.0.5`, `ip10.0.0.5`) or ending a sentence counts.
+// The lookahead consumes nothing, so every four-number window of a longer dotted run (`1.10.0.0.5`) is tried.
+const IPV4 = /(?<!\d)(?=((\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}))(?!\d))/g;
 
 /** @returns {OpsecRule | null} */
 function ipv4Rule(a, b) {
@@ -95,10 +98,10 @@ export function opsecFindings(text, denylist) {
   lines.forEach((lineText, i) => {
     const line = i + 1;
     for (const m of lineText.matchAll(IPV4)) {
-      const octets = m.slice(1, 5).map(Number);
+      const octets = m.slice(2, 6).map(Number);
       if (octets.some((o) => o > 255)) continue;
       const rule = ipv4Rule(octets[0], octets[1]);
-      if (rule) out.push({ rule, match: hiddenMatch(m[0], lowered), line });
+      if (rule) out.push({ rule, match: hiddenMatch(m[1], lowered), line });
     }
     for (const { rule, re } of PATTERNS) {
       for (const m of lineText.matchAll(re)) {
@@ -330,11 +333,46 @@ function webpText(data) {
 
 const GZIP = Buffer.from([0x1f, 0x8b]);
 
+/** The bytes of percent-encoded text. A `%` that starts no escape (`100%`) stays as it is. */
+function percentDecoded(text) {
+  // latin1 holds one byte per character, so an escape can stand for any byte.
+  const latin1 = Buffer.from(text, "utf8").toString("latin1");
+  return Buffer.from(latin1.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))), "latin1");
+}
+
+// The head of a `data:` URI: an optional type, any parameters, and the comma.
+const DATA_URI = /data:(?:([a-z0-9.+-]+)\/([a-z0-9.+-]+))?((?:;[^,;:"'<>]*)*),/gi;
+
+/**
+ * What the `data:` URIs in an SVG's source hold: every base64 image, and every
+ * payload with a percent-escape in it, whatever its type. A percent-encoded
+ * payload is read on to the next `data:` URI, not to its closing quote: which
+ * quote closes it depends on how it was written, and stopping early would leave
+ * the rest unread. Reading too far can only report a hit twice.
+ * @param {string} source
+ * @returns {{ ext: string, bytes: Buffer }[]}
+ */
+function embeddedFiles(source) {
+  const out = [];
+  const heads = [...source.matchAll(DATA_URI)];
+  heads.forEach((head, i) => {
+    const [, type = "", subtype = "", params] = head;
+    const ext = subtype.toLowerCase() === "svg+xml" ? "svg" : subtype.toLowerCase();
+    const payload = source.slice(head.index + head[0].length, heads[i + 1]?.index);
+    if (/;\s*base64\s*$/i.test(params)) {
+      if (type.toLowerCase() !== "image") return;
+      const base64 = percentDecoded(/^[A-Za-z0-9+/=%\s]*/.exec(payload)[0]).toString("latin1");
+      out.push({ ext, bytes: Buffer.from(base64.replace(/\s+/g, ""), "base64") });
+    } else if (/%[0-9a-f]{2}/i.test(payload)) out.push({ ext, bytes: percentDecoded(payload) });
+  });
+  return out;
+}
+
 /**
  * An SVG's source, decoded by its BOM or zero bytes (UTF-16 LE or BE, else
  * UTF-8), gunzipped first when it is gzipped (`.svgz`), followed by the text of
- * every raster image it embeds as a base64 `data:` URI (EXIF and all), which
- * the source alone only shows as base64.
+ * what its `data:` URIs hold (see embeddedFiles), which the source alone only
+ * shows as base64 or percent-encoded.
  */
 function svgText(data, depth) {
   if (data.subarray(0, 2).equals(GZIP)) data = inflateCapped(data, true);
@@ -348,12 +386,9 @@ function svgText(data, depth) {
   // would not fall back to a full scan. Only real markup is SVG.
   if (!source.replace(/^\uFEFF/, "").trimStart().startsWith("<")) throw new Malformed("SVG input is not XML");
   const embedded = [];
-  for (const m of source.matchAll(/data:image\/([a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)/gi)) {
-    const bytes = Buffer.from(m[2].replace(/\s+/g, ""), "base64");
-    if (depth < 4) {
-      const ext = m[1].toLowerCase() === "svg+xml" ? "svg" : m[1].toLowerCase();
-      embedded.push(imageText(`embedded.${ext}`, bytes, depth + 1));
-    } else {
+  for (const { ext, bytes } of embeddedFiles(source)) {
+    if (depth < 4) embedded.push(imageText(`embedded.${ext}`, bytes, depth + 1));
+    else {
       // Deeper nesting is not parsed as an image. The payload is still scanned, or its text would pass.
       embedded.push(scannedRuns(bytes));
     }
@@ -400,4 +435,39 @@ export function imageText(path, data, depth = 0) {
  */
 export function imageOpsecFindings(path, data, denylist) {
   return opsecFindings(imageText(path, data), denylist);
+}
+
+/**
+ * The text of a published file that is not an image: UTF-8, UTF-16 with a byte
+ * order mark, or either of them gzipped or in a `.br` file. Anything else (a
+ * PDF, an archive, UTF-16 without its mark) throws, so the gate fails on a file
+ * it cannot read rather than passing it.
+ * @param {string} path
+ * @param {Buffer} data
+ * @returns {string}
+ */
+export function fileText(path, data) {
+  let bytes = data;
+  if (data.subarray(0, 2).equals(GZIP)) bytes = inflateCapped(data, true);
+  // Brotli has no signature, so only the name tells.
+  else if (/\.br$/i.test(path)) bytes = brotliDecompressSync(data, { maxOutputLength: INFLATE_CAP });
+  let text;
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) text = new TextDecoder("utf-16le").decode(bytes);
+  else if (bytes[0] === 0xfe && bytes[1] === 0xff) text = new TextDecoder("utf-16be").decode(bytes);
+  else if (isUtf8(bytes)) text = bytes.toString("utf8");
+  if (text === undefined || text.includes("\0")) {
+    throw new Error(`${path} is not text the opsec gate can read: publish it as UTF-8 text, or teach scripts/opsec.mjs its format`);
+  }
+  return text;
+}
+
+/**
+ * Every opsec problem in a published file that is not an image (see fileText).
+ * @param {string} path
+ * @param {Buffer} data
+ * @param {string[]} denylist required, as for opsecFindings
+ * @returns {OpsecFinding[]}
+ */
+export function fileOpsecFindings(path, data, denylist) {
+  return opsecFindings(fileText(path, data), denylist);
 }
