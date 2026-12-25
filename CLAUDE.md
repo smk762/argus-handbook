@@ -92,6 +92,7 @@ once. Don't create or change Cloudflare resources or secrets from an agent sessi
 entries in `CHANGELOG.md` into a dated section, bump `web/package.json` (and the two root `version` fields in
 `web/package-lock.json`), and update this repo's row in argus-cortex's SUITE.md if the release changed what the site
 covers.
+`release.yml` makes the tag's GitHub Release from that `CHANGELOG.md` section; don't make one by hand.
 
 ## Branches
 
