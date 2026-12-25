@@ -463,10 +463,40 @@ const insideRepo = (path) => path !== "." && path !== ".." && !path.startsWith("
 /** A repo path the allowlist keeps out of the public docs, for an image as for a page. */
 const keptOut = (path) => path.split("/").some((part) => part.startsWith(".") || /^(CLAUDE|AGENTS|TODO)(\.|$)|notebook/i.test(part));
 
+/** Strips fenced code blocks (backtick or tilde) and inline code spans so example syntax is not read as real markdown. */
+function withoutCode(markdown) {
+  const lines = markdown.split(/\r?\n/);
+  const out = [];
+  let fence = null;
+  for (const line of lines) {
+    if (fence) {
+      const close = new RegExp(`^ {0,3}${fence.ch}{${fence.len},}\\s*$`);
+      if (close.test(line)) fence = null;
+      continue;
+    }
+    const open = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (open) {
+      // Per CommonMark, backtick fence info strings cannot contain backticks; otherwise it's an inline code span.
+      const info = line.slice(open[0].length);
+      if (open[1][0] !== "`" || !info.includes("`")) {
+        fence = { ch: open[1][0], len: open[1].length };
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  // Remove inline code spans (matching exact run length of backticks).
+  return out.join("\n").replace(/(`+)[\s\S]*?\1/g, (match, ticks, offset, str) => {
+    // Only strip when not immediately preceded or followed by another backtick.
+    if (str[offset - 1] === "`" || str[offset + match.length] === "`") return match;
+    return "";
+  });
+}
+
 /** Every image a doc shows from its own repo, as repo paths (markdown images only: raw HTML is never rendered). */
 export function repoImages(pkg, file, markdown) {
   const found = new Set();
-  for (const match of markdown.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
+  for (const match of withoutCode(markdown).matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
     const path = repoImagePath(pkg, file, match[1]);
     if (path) found.add(path);
   }

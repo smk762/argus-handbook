@@ -19,6 +19,7 @@ import {
   PACKAGES,
   releaseOf,
   repoImagePath,
+  repoImages,
   slugOf,
   titleOf,
   versionFrom,
@@ -541,5 +542,34 @@ describe("frontMatter", () => {
       status: "accepted",
     });
     expect(body).toBe("Body text.");
+  });
+});
+
+// Audit pack-argus-handbook-efdf71cda2: image syntax inside fenced code blocks or inline code spans is not a real image.
+describe("repoImages", () => {
+  const pkg = { package: "argus-demo", repo: "smk762/argus-demo", short: "demo", docs: ["README.md"] };
+
+  it("ignores image syntax inside backtick/tilde code fences and inline code spans", () => {
+    const md = [
+      "Real before: ![real](docs/real.png)",
+      "",
+      "```markdown",
+      "![in-fence](docs/example-fence.png)",
+      "```",
+      "",
+      "~~~md",
+      "![in-tilde](docs/example-tilde.png)",
+      "~~~",
+      "",
+      "Inline example: `![in-span](docs/example-span.png)` and ``![in-double](docs/example-double.png)``",
+      "",
+      "Real after: ![after](docs/after.png)",
+    ].join("\n");
+    expect(repoImages(pkg, "README.md", md)).toEqual(["docs/real.png", "docs/after.png"]);
+  });
+
+  it("still extracts a real image on the same line after an inline code span containing backticks", () => {
+    const md = "```js\nconst x = 1;\n```\nUse `foo` before ![ok](docs/ok.png).";
+    expect(repoImages(pkg, "README.md", md)).toEqual(["docs/ok.png"]);
   });
 });
