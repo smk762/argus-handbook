@@ -50,11 +50,14 @@ jobs:
         if: steps.plan.outputs.go == 'true' && github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          passed=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&status=completed" \
+          passed=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&status=completed" \
             --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
           if [ "${passed:-0}" -lt 1 ]; then
-            echo "::error::Refusing to deploy tag ${{ github.ref_name }}: no successful CI workflow run for commit ${{ github.sha }}."
+            echo "::error::Refusing to deploy tag $REF_NAME: no successful CI workflow run for commit $HEAD_SHA."
             exit 1
           fi
 
