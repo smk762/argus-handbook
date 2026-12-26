@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- argus-iris is now vramstoker: its docs are at `/packages/vramstoker/`, and `/packages/iris/…` redirects there.
+
 ### Fixed
 
 - The opsec gate reads a gzip file's header, which can hold the original file name, and refuses a gzip or brotli file with bytes after its compressed data. #95 read only the decompressed content.
