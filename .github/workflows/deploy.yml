@@ -48,6 +48,7 @@ jobs:
       # Production tag deploys must only publish a commit that has passed CI.
       - id: verify-ci
         if: steps.plan.outputs.go == 'true' && github.event_name == 'push'
+        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
