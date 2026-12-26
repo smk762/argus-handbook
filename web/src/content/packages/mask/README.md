@@ -81,7 +81,7 @@ ARGUS_MASK_DRIVER=a2f ARGUS_MASK_A2F_URL=http://127.0.0.1:8112 ARGUS_MASK_A2F_TO
 
 If argus-iris runs on another host, bind a private or VPN address instead (`-p <private-or-vpn-ip>:8112:8112`, or `A2F_PUBLISH=<private-or-vpn-ip>:8112` in compose) and firewall it to that host: `/health` has no authentication, and `A2F_TOKEN` crosses without TLS.
 
-Or both in containers: `docker compose --profile a2f up --build`, with `DRIVER=a2f`, `A2F_URL=http://a2f:8112` and an `A2F_TOKEN` in `.env`.
+Or both in containers: `docker compose --profile a2f up --build`, with `ARGUS_MASK_DRIVER=a2f`, `ARGUS_MASK_A2F_URL=http://a2f:8112` and an `A2F_TOKEN` in `.env`.
 
 ## Commands
 
@@ -306,9 +306,26 @@ A step runs only when the steps it needs have settled (passed, or an advisory yo
 | **Scene** | Backdrop and splat shot (`close` / `wide`). | Bright floor behind the bust → advisory (e.g. garden's pale path). |
 | **Save** | Writes `<assets>/<id>/` with the zip, manifest (limits, framing, provenance), rest, scene, and `build.json`. | Refuses unsettled pick/scene. Optional look-alike check (`who` / `at` / `how` / `found`); a cleared face without one is not `demo_ready`. |
 
+#### What the rest fit and the speech check need
+
+The **Rest** and **Speech** steps run `lam/fit_rest.py` and `lam/measure_speech.py` on the editor's machine, not in the LAM image. `uv` fetches their Python packages (MediaPipe, Playwright, Pillow) for each run. Install the rest once:
+
+```bash
+sudo apt install libgles2   # Debian and Ubuntu: MediaPipe 0.10.35 loads libGLESv2.so.2
+uv run --extra record playwright install chromium-headless-shell
+curl -fLO https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+export ARGUS_MASK_LANDMARKER="$PWD/face_landmarker.task"   # for the editor
+```
+
+- **`uv`** must be on the editor's `PATH`, or named in `ARGUS_MASK_UV`.
+- **`libGLESv2.so.2: cannot open shared object file`** in a failed step means `libgles2` is missing.
+- **The Portrait step's** expression, lighting and temple checks use the same landmarker and library, and MediaPipe in the editor's own environment. Without them those checks are skipped.
+
 Portrait tips and the by-hand CLI recipe stay in [docs/synthetic-faces.md § For a LAM head](https://github.com/smk762/argus-mask/blob/main/docs/synthetic-faces.md#for-a-lam-head). Gaussian refinement against the portrait (#173) is a measured spike only ([`lam/refine-spike.md`](lam/refine-spike.md)): not a guided step until turns and speech clear it. Procedural accessories on a head bone (#67) are a spike too ([`docs/accessories-spike.md`](docs/accessories-spike.md): `?accessory=earpiece`); no manifest field until a follow-up for the avatar epic.
 
 ## Configuration
+
+Every variable mask reads is declared in `src/argus_mask/declared.py`, and [`.env.example`](https://github.com/smk762/argus-mask/blob/main/.env.example) is generated from it (`make env-example`): it lists them all, with what only `compose.yaml` reads. Each comes from the environment, else [the suite file](#suite-settings-peers-and-health) (`ARGUS_MASK_A2F_INSECURE_TOKEN` from the environment only); blank counts as unset. For compose, set these names in `.env`; the shorter ones it used before (`DRIVER`, `A2F_URL`, `FPS`, `CORS_ORIGINS`, `TRUSTED_HOSTS`, `READ_ONLY`, `TTS_URL`, `TTS_VOICE`) still work there. The main ones:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -320,7 +337,8 @@ Portrait tips and the by-hand CLI recipe stay in [docs/synthetic-faces.md § For
 | `ARGUS_MASK_TTS_URL` | empty | The TTS stream endpoint, used by `say`, the editor and the server's `POST /speak`. Unset, the suite's XTTS engine if `ARGUS_XTTS_URL` names one (its `/synthesise/stream`); `off` for none |
 | `ARGUS_MASK_TTS_SERVICES` | empty | More TTS services the Broadcast page offers voices from, beside `ARGUS_MASK_TTS_URL`'s: comma-separated, each written as `ARGUS_MASK_TTS_URL` is. The suite's XTTS (`ARGUS_XTTS_URL`) is added on its own when set |
 | `ARGUS_MASK_TTS_VOICE` | empty | The TTS voice `say` and `/speak` ask for: a stored clone's name, a speaker number, or `speaker:<name>` |
-| `ARGUS_MASK_TTS_CLONE_TOKEN` | empty | argus-mask's token for a TTS service's clone routes: the one argus-echo lists as `argus-mask:<token>` in its `ECHO_CLONE_TOKENS`. The editor's Voices page and `consent revoke` send it as a bearer when they make a voice (`POST /clone-voice`) or delete one (`DELETE /clones/<id>`). `say`, `POST /speak` and the editor send it when they speak in a stored clone's voice, because argus-echo speaks in an owned clone only for its owner. It goes on nothing else. Secret: the environment of the editor, the server and `say`, or the suite file they share. It is never sent over plain http to a host that is neither loopback nor listed in `ARGUS_PLAIN_HTTP_KEY_HOSTS` (suite-wide; comma-separated `host` or `host:port`): making or deleting a voice fails with the reason, and speech is asked for without it, so an owned clone is refused. Unset, no token is sent, and an argus-echo that requires one refuses to make or delete voices, or to speak in an owned one |
+| `ARGUS_MASK_TTS_CLONE_TOKEN` | empty | argus-mask's token for a TTS service's clone routes: the one argus-echo lists as `argus-mask:<token>` in its `ECHO_CLONE_TOKENS`. The editor's Voices page and `consent revoke` send it as a bearer when they make a voice (`POST /clone-voice`) or delete one (`DELETE /clones/<id>`). `say`, `POST /speak` and the editor send it when they speak in a stored clone's voice, because argus-echo speaks in an owned clone only for its owner. It also goes with speech in any voice on the suite's Grok engine (`ARGUS_GROK_URL`), which echo opens only to a named consumer. It goes on nothing else. Secret: the environment of the editor, the server and `say`, or the suite file they share. It is never sent over plain http to a host that is neither loopback nor listed in `ARGUS_PLAIN_HTTP_KEY_HOSTS` (suite-wide; comma-separated `host` or `host:port`): making or deleting a voice fails with the reason, and speech is asked for without it, so an owned clone is refused. Unset, no token is sent, and an argus-echo that requires one refuses to make or delete voices, or to speak in an owned one |
+| `ECHO_API_TOKEN` | empty | argus-echo's caller token, the same value as in echo's own settings: echo requires it for speech when its port is not on loopback. `say`, `POST /speak` and the editor send it as a bearer with speech; a stored clone's voice carries `ARGUS_MASK_TTS_CLONE_TOKEN` instead when that is set. It goes only to a TTS service in argus-mask's own settings (`ARGUS_MASK_TTS_URL`, `ARGUS_MASK_TTS_SERVICES`, or the suite's `ARGUS_XTTS_URL`): never to the suite's Grok engine, which takes only the clone token, never to one named with `--tts-url` or on the editor's page alone, and never to agent-composer's `/synthesise/pcm`. The plain-http rule above applies. Secret: the environment, or the suite file |
 | `ARGUS_MASK_FPS` | `30` | Animation frames per second |
 | `ARGUS_MASK_CORS_ORIGINS` | empty | Browser origins allowed to open the sockets, comma-separated |
 | `ARGUS_MASK_TRUSTED_HOSTS` | empty | Host names (no port) screens open the server at, comma-separated; an IP address and `localhost` need none |
@@ -350,7 +368,7 @@ Portrait tips and the by-hand CLI recipe stay in [docs/synthetic-faces.md § For
 | `ARGUS_MASK_DINOV2` | unset | DINOv2-base checkpoint folder for a guided likeness identity score (#169). Unset, a cached copy is used if one is there; otherwise identity is skipped |
 | `ARGUS_MASK_LIKENESS_IMAGE` | `ARGUS_MASK_LAM_IMAGE` | Image that runs `lam/likeness.py` (MediaPipe + torch) |
 | `ARGUS_MASK_LIKENESS_TIMEOUT_S` | `300` | The editor stops a likeness job that takes longer |
-| `ARGUS_MASK_LANDMARKER` | unset | MediaPipe Face Landmarker task file for a guided rest fit. Unset, a cached copy is used if one is there |
+| `ARGUS_MASK_LANDMARKER` | unset | MediaPipe Face Landmarker task file for a guided rest fit. Unset, a cached copy is used if one is there. See [what the rest fit and the speech check need](#what-the-rest-fit-and-the-speech-check-need) |
 | `ARGUS_MASK_REST_TIMEOUT_S` | `600` | The editor stops a rest fit that takes longer |
 | `ARGUS_MASK_REST_GENERATIONS` | `20` | Evolution generations for `lam/fit_rest.py` |
 | `ARGUS_MASK_TURNS_SCRIPT` | the checkout's `lam/measure_turns.py` | Playwright script that draws turn poses and scores hairline gaps (#170). `lam/` is not part of the package |
@@ -382,19 +400,20 @@ Mask needs argus-cortex 0.23, and takes three things from it.
   | TTS (argus-echo's XTTS) | `ARGUS_MASK_TTS_URL` | `ARGUS_XTTS_URL` |
 
   Curator is sent its service token, the suite-wide `ARGUS_CURATOR_API_TOKEN` (cortex's `peers.peer_auth_headers`, cortex ADR-0012), and no other service is. `off` in mask's variable turns that service off for mask whatever the suite says. A value that is not an `http(s)` URL is a configuration error at startup that names the variable; it is never read as "not set", so a typo cannot quietly skip a portrait check. `ARGUS_MASK_TTS_URL` is the exception in shape: it is a stream endpoint with its path, or `wyoming://host:port`, and is used as written. Only when it is unset does mask use `ARGUS_XTTS_URL`, a base URL, at `/synthesise/stream`.
-- **The suite file.** Values several services share (the broker URL and token, the URLs above) can live once in `/etc/argus/suite.env` (root-owned, group `argus`, gid 8120, mode 640; `python -m argus_cortex.settings --container` prints the host steps, and `--as <uid>:8120` checks it against the image's user) instead of in each repo's `.env`. On the host, `$XDG_CONFIG_HOME/argus/suite.env` (mode 600) serves too. Mask reads the broker settings and the peer URLs from it; anything set in mask's own environment wins. `compose.yaml` mounts the directory `/etc/argus` read-only and adds group 8120, so the file reads whatever user the image runs as, and a host without the directory still starts.
-- **`GET /health`** on the server and the editor is cortex's `ServiceHealth`: `service` (`argus-mask`), `version`, `status`, `started_at`, `wire` (`mask_version`), `checks`, `read_only`, and `build` and `peer` when `ARGUS_BUILD` and `ARGUS_PEER` are set. Mask's own fields are beside it as before (the server's `driver`, `fps`, `free_vram_mb`, `faces`, `live`, `screens`, `aliases`; the editor's `ready`, `reason`, `building`, and `capabilities: ["editor"]`). It answers 200 whenever the process does: a driver that is down gives `status: "degraded"` and the `driver` check `ok: false`. `GET /health?checks=0` skips the check, for probes. `compose.yaml` labels the container (`argus.peer: mask`, `argus.service`, `argus.health`, `argus.port`) so argus-iris can list it. The Audio2Face server (`a2f`) is a peer too: its `/health` is a `ServiceHealth` with its own `ready`, `reason` and `busy` beside it, and compose labels it `argus.peer: a2f` (see [a2f/README.md](a2f/README.md#protocol)).
+- **The suite file.** Values several services share (the broker URL and token, the URLs above) can live once in `/etc/argus/suite.env` (root-owned, group `argus`, gid 8120, mode 640; `python -m argus_cortex.settings --container` prints the host steps, and `--as <uid>:8120` checks it against the image's user) instead of in each repo's `.env`. On the host, `$XDG_CONFIG_HOME/argus/suite.env` (mode 600) serves too. Mask reads every variable from it but `ARGUS_MASK_A2F_INSECURE_TOKEN`; anything set in mask's own environment wins. `compose.yaml` mounts the directory `/etc/argus` read-only and adds group 8120, so the file reads whatever user the image runs as, and a host without the directory still starts.
+- **`GET /health`** on the server and the editor is cortex's `ServiceHealth`: `service` (`argus-mask`), `version`, `status`, `started_at`, `wire` (`mask_version`; the editor's also `editor_api`, the version of [its HTTP API](schema/editor-api.openapi.json)), `checks`, `read_only`, and `build` and `peer` when `ARGUS_BUILD` and `ARGUS_PEER` are set. Mask's own fields are beside it as before (the server's `driver`, `fps`, `free_vram_mb`, `faces`, `live`, `screens`, `aliases`; the editor's `ready`, `reason`, `building`, and `capabilities: ["editor"]`). It answers 200 whenever the process does: a driver that is down gives `status: "degraded"` and the `driver` check `ok: false`. `GET /health?checks=0` skips the check, for probes. `compose.yaml` labels the container (`argus.peer: mask`, `argus.service`, `argus.health`, `argus.port`) so argus-iris can list it. The Audio2Face server (`a2f`) is a peer too: its `/health` is a `ServiceHealth` with its own `ready`, `reason` and `busy` beside it, and compose labels it `argus.peer: a2f` (see [a2f/README.md](a2f/README.md#protocol)).
 
 ### GPU leases (argus-iris)
 
-Mask's own process uses no GPU, but it asks others for GPU work, and tells [argus-iris](https://github.com/smk762/argus-iris), the suite's GPU broker, through argus-cortex's lease client. `gpu-tenant.yaml` declares the two kinds:
+Mask's own process uses no GPU, but it asks others for GPU work, and tells [argus-iris](https://github.com/smk762/argus-iris), the suite's GPU broker, through argus-cortex's lease client. `gpu-tenant.yaml` declares three kinds:
 
 - `a2f-live`: the Audio2Face server while a face speaks (the source socket, `/push`, `/speak`, a broadcast). `realtime`, never preempted, from the stream's first audio to its end. Mask asks without waiting, so a slow or absent broker never delays a mouth, and asks the broker alone: when it can't be reached there is no fallback, because the local lease is a host-wide lock that a broadcast would hold for hours.
 - `voice-make`: a TTS service (Miso) making a voice on the Voices page. `interactive`, and waited for; a refusal fails the job with the reason.
+- `lam-head`: the editor's LAM splat head build, held only while the pipeline runs. `batch`, and waited for; never preempted.
 
 It is off until `ARGUS_GPU_BROKER_URL` is set; with it and `ARGUS_GPU_BROKER_TOKEN` (secret: the host's `.env`, or the suite file) nothing else is needed. `argus-mask serve` then registers `gpu-tenant.yaml` with iris at startup (the image has it at `/app/gpu-tenant.yaml`, where argus-cortex looks), keeps it registered and signs off on shutdown, so iris knows the Audio2Face resident before the first stream; a down broker never delays startup. Iris finds the `a2f` container through its node agent and calls the port it publishes. With the default loopback binding (`127.0.0.1:8112`), only a broker on the same host can reach it; for a broker on another host, bind `A2F_PUBLISH` (or `docker run -p`) to a private or VPN address that host can reach and firewall it to the broker, because `/health` has no authentication and `A2F_TOKEN` crosses without TLS (see [a2f/README.md](a2f/README.md) and [docs/adr/0008](docs/adr/0008-hold-the-a2f-live-lease-in-the-background-from-the-broker-alone.md)). Cortex sends the broker token over plain `http://` only to loopback or a host listed in `ARGUS_PLAIN_HTTP_KEY_HOSTS` (compose passes it through): give iris an `https://` address, or list its host. `ARGUS_GPU_BROKER_FALLBACK` (`lease` or `none`) applies to cortex's coordinator for `voice-make` and `lam-head`; it is ignored for `a2f-live`, which always uses `fallback="none"` so a live broadcast never falls back to a host-wide lock. `ARGUS_GPU_COORDINATOR` (to override the URL: `none` or `lease`) is cortex's. On a host with no broker, `ARGUS_GPU_COORDINATOR=lease` shares the GPU through the host lock file (voice making and LAM head builds only; a live Audio2Face stream takes no lease).
 
-With `DRIVER=a2f` and no server answering, mask starts, `/health` reports the driver down, and a source is refused with the reason. It never falls back to `energy` on its own.
+With `ARGUS_MASK_DRIVER=a2f` and no server answering, mask starts, `/health` reports the driver down, and a source is refused with the reason. It never falls back to `energy` on its own.
 
 ## Drivers
 
@@ -497,13 +516,14 @@ make install   # venv + editable install with every extra
 make test
 make lint
 make schema    # after changing models.py or an editor route
+make env-example  # after changing declared.py
 ```
 
 Tests use fake Audio2Face and TTS services and a one-triangle `.glb` built in code. The viewer is not covered by CI; check it by hand with `argus-mask push`. The real Audio2Face server has its own live check, `a2f/check.py`, run by hand against a running container.
 
 ## CI / Release
 
-- **CI** runs via the shared [`argus-ci`](https://github.com/smk762/argus-ci) reusable workflow, plus `argus-mask schema --check`.
+- **CI** runs via the shared [`argus-ci`](https://github.com/smk762/argus-ci) reusable workflow, plus `argus-mask schema --check` and the same check for `.env.example`.
 - **Release** publishes to PyPI (OIDC trusted publishing) and GHCR on `v*` tags.
 - Versioning is derived from git tags via `hatch-vcs`: tag `vX.Y.Z` to cut a release.
 

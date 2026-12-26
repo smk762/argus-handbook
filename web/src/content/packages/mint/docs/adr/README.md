@@ -9,7 +9,9 @@ accepted ADR is never edited: a change of mind is a new ADR that supersedes it, 
 `superseded-by` change.
 
 The records below were backfilled from CLAUDE.md, the CHANGELOG and merged PRs (smk762/argus-mint#90). Each stays
-`proposed` until a person accepts it.
+`proposed` until a person accepts it. ADRs 0001 to 0014 cite sections CLAUDE.md no longer has ("Settled decisions", "Facts
+the code doesn't show", "Layout") and "Must never happen" rows now in [INVARIANTS.md](../../INVARIANTS.md): read them in
+`git show af784fb:CLAUDE.md`.
 
 | ADR | Title | Status | Date |
 |---|---|---|---|
@@ -28,5 +30,8 @@ The records below were backfilled from CLAUDE.md, the CHANGELOG and merged PRs (
 | [0013](0013-teasers-are-a-second-draft-kind-posting-and-minting-optional.md) | Teasers are a second kind of draft, and posting and minting are each optional after review | proposed | 2026-11-18 |
 | [0014](0014-identity-references-need-cleared-provenance-and-consent.md) | An identity's references need cleared provenance, and a real person needs a consent record | proposed | 2026-11-18 |
 | [0015](0015-publish-the-kubo-rpc-on-loopback-only.md) | Publish the Kubo RPC on 127.0.0.1 only, with no override of its address | proposed | 2026-12-06 |
+| [0016](0016-drafts-and-their-images-are-readable-without-a-token.md) | Drafts and their images are readable without a token, whatever their status | proposed | 2026-12-25 |
+| [0017](0017-proof-may-score-a-lora-on-held-out-generated-images-only.md) | Proof may score an identity's LoRA against held-out generated images only | proposed | 2026-12-25 |
+| [0018](0018-only-training-candidates-need-the-moderator-token-among-working-images.md) | Training images and records need the moderator token; background and sample images stay open | proposed | 2026-12-25 |
 
 `0000-template.md` is the template, not a decision.
