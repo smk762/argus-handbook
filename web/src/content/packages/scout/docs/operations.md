@@ -10,7 +10,7 @@ argus-scout serve --config scout.yaml            # the scheduler and the HTTP AP
 docker run -v ./config:/config -p 127.0.0.1:8400:8400 ghcr.io/smk762/argus-scout
 ```
 
-The image runs `argus-scout serve --host 0.0.0.0 --port 8400` with `SCOUT_CONFIG=/config/scout.yaml`: mount your
+The image runs `argus-scout serve --host 0.0.0.0 --port 8400` with the config file `/config/scout.yaml` (set `ARGUS_SCOUT_CONFIG` to use another): mount your
 config directory at `/config`, and the default store lands beside `scout.yaml`. The process is user `scout`
 (uid 1000), so that directory must be writable by uid 1000; `docker run --user $(id -u):$(id -g)` writes the
 store as you instead. Off loopback inside the container, so publish the port on loopback or set
@@ -70,10 +70,10 @@ can no longer be redelivered, which doesn't matter past `delivery.retry_max_age`
 
 Counts live in the store, so a crash loop can't reset them and the server and the CLI share them: each charge is
 one atomic check-and-increment. They reset at midnight in `schedule.timezone`, whatever the host's clock says. At the cap, a report comes from
-its template (`fallback_reason: budget`) and speech is held back; text still goes out. Work done while serving an
-HTTP request goes over the cap and is logged, unless `budget.block_manual: true`; scheduled jobs and the CLI are
-always held to it, and so are reports written or delivered over HTTP (`POST /api/reports`,
-`/api/reports/{id}/deliver`). Watch `scout_usage_used` and `scout_usage_limit` on `/metrics`. An older scout's `usage.json`
+its template (`fallback_reason: budget`) and speech is held back; text still goes out. Scheduled jobs, the CLI, and
+reports written or delivered over HTTP (`POST /api/reports`, `/api/reports/{id}/deliver`) are always held to the
+cap, whatever `budget.block_manual` says. Other work done while serving an HTTP request goes over the cap and is
+logged, unless `budget.block_manual: true`. Watch `scout_usage_used` and `scout_usage_limit` on `/metrics`. An older scout's `usage.json`
 beside the store is imported once and renamed.
 
 ## The scheduler and its jobs
