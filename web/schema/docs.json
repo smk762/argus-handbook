@@ -2744,27 +2744,27 @@
         "src/content/packages/echo/README.md": "7afbb2d2bfac0a74f635875e252aef70945b3a78ac104759bfd6f04039c4cefe"
       }
     },
-    "iris": {
-      "package": "argus-iris",
-      "repo": "smk762/argus-iris",
+    "vramstoker": {
+      "package": "vramstoker",
+      "repo": "smk762/vramstoker",
       "branch": "dev",
-      "commit": "eafa5f3962be26fb6cdc2610248ca7d89cfd2b9a",
-      "version": "0.6.1.dev142+geafa5f3",
+      "commit": "c7d3187cfc29941264526ec423ab627807015496",
+      "version": "0.7.1.dev96+gc7d3187",
       "pages": [
         {
           "file": "README.md",
           "slug": "",
-          "title": "argus-iris"
+          "title": "vramstoker"
         },
         {
           "file": "docs/install.md",
           "slug": "install",
-          "title": "Installing iris"
+          "title": "Installing vramstoker"
         },
         {
           "file": "docs/operating.md",
           "slug": "operating",
-          "title": "Operating argus-iris"
+          "title": "Operating vramstoker"
         },
         {
           "file": "docs/adr/README.md",
@@ -3146,46 +3146,72 @@
             "supersedes": [],
             "supersededBy": []
           }
+        },
+        {
+          "file": "docs/adr/0032-a-benchmark-is-a-caller-that-takes-a-lease.md",
+          "slug": "adr/0032-a-benchmark-is-a-caller-that-takes-a-lease",
+          "title": "0032. A benchmark is a caller that takes a lease, and the broker hosts one only when asked",
+          "adr": {
+            "number": 32,
+            "status": "accepted",
+            "date": "2026-12-25",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0033-rename-to-vramstoker-and-keep-reading-the-old-names.md",
+          "slug": "adr/0033-rename-to-vramstoker-and-keep-reading-the-old-names",
+          "title": "0033. Rename argus-iris to vramstoker, and keep reading the old names",
+          "adr": {
+            "number": 33,
+            "status": "accepted",
+            "date": "2026-12-25",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
-        "public/package-docs/iris/docs/demo.png": "99c8c2382a21b073d06e00de5ca93246431ab0cb1b3c8d781fb287cb02353fd7",
-        "src/content/packages/iris/docs/adr/0001-decide-where-gpu-work-runs-never-run-it.md": "3c4790e82e09a72d0b21b15880ba2d6c41524f038c9d34fadec4d775f003eae8",
-        "src/content/packages/iris/docs/adr/0002-every-action-ships-report-only-first.md": "29c2d8a1df73971d342183528a8e1fa2e4cf8ec47217129f39126a65ba187d13",
-        "src/content/packages/iris/docs/adr/0003-busy-is-queued-never-a-4xx.md": "6023b483f716660f833096ab6a3d668c609cfe370721d9b09e7ad15813d10258",
-        "src/content/packages/iris/docs/adr/0004-the-host-decides-which-containers-iris-may-touch.md": "6cc5f79f4f40ce8a6f42e2394300f7f5e31443c71a3750b098bccb64ed985fdc",
-        "src/content/packages/iris/docs/adr/0005-confirm-an-eviction-by-nvml-not-the-services-word.md": "a3d61ac4ce4064f334aa132cd1a83e708044a2a5095500f76d9142225426a828",
-        "src/content/packages/iris/docs/adr/0006-a-heartbeat-proves-liveness-not-work.md": "6bcc0d70910e32dc2872ac6cdea6f9c7e354b60ac99923b38744175732ffe3ae",
-        "src/content/packages/iris/docs/adr/0007-judge-room-by-the-most-a-service-was-seen-to-hold.md": "032722136d23f78977dd28cc8482707c07e68cceb63a84eeae751f9b5f8e1f73",
-        "src/content/packages/iris/docs/adr/0008-place-a-registered-service-from-the-agents-inventory.md": "d32ab89c6f5aae03f624120a56ae25e648427835895117bebe227ae3bd076655",
-        "src/content/packages/iris/docs/adr/0009-build-the-suites-service-directory-from-container-labels.md": "7fc2e6fe0a4b846bd46d87942e6338a77d99bc9a6abfbe6c88ab8bf595284164",
-        "src/content/packages/iris/docs/adr/0010-deploy-through-octopus-with-a-report-only-staging-broker.md": "9fa0d49f6add5ffc1981884b874730ae88b0457c3637c7e0ad32124cf0f6bfe6",
-        "src/content/packages/iris/docs/adr/0011-the-broker-reads-its-tokens-from-a-broker-only-file.md": "f89fa88d213645821b67840f57eee5a967eb79977f92af6df8f4d353389c18fc",
-        "src/content/packages/iris/docs/adr/0012-an-announced-node-keeps-its-url-until-it-is-forgotten.md": "a30a6331df78c537c99af7c1937a7cd9e707ad14fa8502cc9ebabd96b9ac92e4",
-        "src/content/packages/iris/docs/adr/0013-close-every-write-route-while-the-caller-token-is-unset.md": "da63ed63d39e2b52c64196b68333e760c0c4fc7f1f1f8f55376f5aac113074f7",
-        "src/content/packages/iris/docs/adr/0014-a-standalone-broker-generates-its-own-caller-token.md": "fc70d17628128d0b46be34469f977ae13c487dc932435c9a1d300bf013188444",
-        "src/content/packages/iris/docs/adr/0015-operators-edit-services-and-nodes-with-their-own-token.md": "61973ec061e5bd0231b2ad172fac76375c52284bfb107ff03ceb734a41887732",
-        "src/content/packages/iris/docs/adr/0016-outside-clients-read-a-versioned-surface.md": "7247f032a0a70f53fb204399bc672278ebe6f425ec425154175ad67a270d0344",
-        "src/content/packages/iris/docs/adr/0017-ingress-relaxes-the-write-guard-and-grants-nothing.md": "aa1cadd464d33fa8b293eef61fb8cb736c30bab3af54f7aed2a6f30882180a06",
-        "src/content/packages/iris/docs/adr/0018-the-broker-advertises-itself-over-zeroconf-only-when-asked.md": "9c08d91d9af3c7c60f14da346b97c6dd0d9c805b36de7423b7c69aa13eae21ca",
-        "src/content/packages/iris/docs/adr/0019-the-operator-pairs-an-agent-with-one-command.md": "b8e06efe1701be0dc86eafe78e5bee0d11b87c5bc080c23dad4f317b5e0769be",
-        "src/content/packages/iris/docs/adr/0020-forgetting-an-announced-node-takes-the-operator-token.md": "0e784c3079d58c9d760b4e4dac45bd98bd05ff015cbd218a56c62e5e665cb3cc",
-        "src/content/packages/iris/docs/adr/0021-an-operator-approves-an-announced-node-before-it-gets-admin-tokens.md": "946d43739f1064d5769ee1546087a00bc2a574a762b0b3fd98b3077395c0dc05",
-        "src/content/packages/iris/docs/adr/0022-ask-lower-classes-to-yield-and-end-them-after-a-grace.md": "b7e21b7068a3a8df55cc7b440d8c958d743f9a2289df7e986dc8a27e22ae1eea",
-        "src/content/packages/iris/docs/adr/0023-answer-only-to-private-host-names.md": "63949b2df5501ba58b50e95e0c379936424d41b11eae6c7cefe68acfa2b650d8",
-        "src/content/packages/iris/docs/adr/0024-admin-reads-and-agent-snapshots-need-a-token.md": "03046956f9acd8f412664ab002792d54649d604473cf09fd3015ef28658d1602",
-        "src/content/packages/iris/docs/adr/0025-an-operator-approves-a-tenants-services.md": "c262fddb6bffb67a10b99d461629003d241294082d6248fd134c285ff890ac34",
-        "src/content/packages/iris/docs/adr/0026-an-approval-covers-the-lease-targets-a-service-claims.md": "fd73dd9b8efd58a2131d8b707a5056f724ca5e146bd3e181d51f44144744de74",
-        "src/content/packages/iris/docs/adr/0027-a-token-less-agent-shows-its-inventory-to-its-own-machine.md": "6010f86171aeef1728d7620d91d3a593eee289feeb7cd6601ad07bc190108ccd",
-        "src/content/packages/iris/docs/adr/0028-serve-a-loopback-only-port-only-on-its-own-machine.md": "0a6e1d4d796615e75e5f3648db56d55be4079086d062377d5ce691b45e4e8e46",
-        "src/content/packages/iris/docs/adr/0029-the-agent-reads-its-token-from-a-file.md": "6c2c83be497ab73b2dbd76477767086f7418b54b8e993fefd8efb1b468c76099",
-        "src/content/packages/iris/docs/adr/0030-a-policy-window-never-raises-a-lease-above-its-class-ceiling.md": "1be079488f6955aa5c588aa91fe906175752e6756f92c3ac85411f4a61ee3e9a",
-        "src/content/packages/iris/docs/adr/0031-put-a-vllm-or-sglang-to-sleep-only-where-asked-and-wake-it-for-a-lease.md": "01f137b04b2d585b9ef4eb565cdf9e4d8a913134900a205a09b977f07d9089df",
-        "src/content/packages/iris/docs/adr/README.md": "3ff63333c10abd8c62a3c373e0b914b82a58596a3076cb6e53d72f530ab7f67d",
-        "src/content/packages/iris/docs/install.md": "355e3f58a3de8b0f630e8ac45b60a9339de3add2c44aaa99e24fb2e46ccd4ecd",
-        "src/content/packages/iris/docs/operating.md": "eb9680af5c4854c760679e0a02c9094d024130c5507039a70c65730e409aba72",
-        "src/content/packages/iris/README.md": "8484694d4bbb8fb0c937dad33b9e3710f085bcd3439a3bc8e5a1d7ee2ba65012"
+        "public/package-docs/vramstoker/docs/demo.png": "99c8c2382a21b073d06e00de5ca93246431ab0cb1b3c8d781fb287cb02353fd7",
+        "src/content/packages/vramstoker/docs/adr/0001-decide-where-gpu-work-runs-never-run-it.md": "3c4790e82e09a72d0b21b15880ba2d6c41524f038c9d34fadec4d775f003eae8",
+        "src/content/packages/vramstoker/docs/adr/0002-every-action-ships-report-only-first.md": "29c2d8a1df73971d342183528a8e1fa2e4cf8ec47217129f39126a65ba187d13",
+        "src/content/packages/vramstoker/docs/adr/0003-busy-is-queued-never-a-4xx.md": "6023b483f716660f833096ab6a3d668c609cfe370721d9b09e7ad15813d10258",
+        "src/content/packages/vramstoker/docs/adr/0004-the-host-decides-which-containers-iris-may-touch.md": "6cc5f79f4f40ce8a6f42e2394300f7f5e31443c71a3750b098bccb64ed985fdc",
+        "src/content/packages/vramstoker/docs/adr/0005-confirm-an-eviction-by-nvml-not-the-services-word.md": "a3d61ac4ce4064f334aa132cd1a83e708044a2a5095500f76d9142225426a828",
+        "src/content/packages/vramstoker/docs/adr/0006-a-heartbeat-proves-liveness-not-work.md": "6bcc0d70910e32dc2872ac6cdea6f9c7e354b60ac99923b38744175732ffe3ae",
+        "src/content/packages/vramstoker/docs/adr/0007-judge-room-by-the-most-a-service-was-seen-to-hold.md": "032722136d23f78977dd28cc8482707c07e68cceb63a84eeae751f9b5f8e1f73",
+        "src/content/packages/vramstoker/docs/adr/0008-place-a-registered-service-from-the-agents-inventory.md": "d32ab89c6f5aae03f624120a56ae25e648427835895117bebe227ae3bd076655",
+        "src/content/packages/vramstoker/docs/adr/0009-build-the-suites-service-directory-from-container-labels.md": "7fc2e6fe0a4b846bd46d87942e6338a77d99bc9a6abfbe6c88ab8bf595284164",
+        "src/content/packages/vramstoker/docs/adr/0010-deploy-through-octopus-with-a-report-only-staging-broker.md": "9fa0d49f6add5ffc1981884b874730ae88b0457c3637c7e0ad32124cf0f6bfe6",
+        "src/content/packages/vramstoker/docs/adr/0011-the-broker-reads-its-tokens-from-a-broker-only-file.md": "f89fa88d213645821b67840f57eee5a967eb79977f92af6df8f4d353389c18fc",
+        "src/content/packages/vramstoker/docs/adr/0012-an-announced-node-keeps-its-url-until-it-is-forgotten.md": "a30a6331df78c537c99af7c1937a7cd9e707ad14fa8502cc9ebabd96b9ac92e4",
+        "src/content/packages/vramstoker/docs/adr/0013-close-every-write-route-while-the-caller-token-is-unset.md": "da63ed63d39e2b52c64196b68333e760c0c4fc7f1f1f8f55376f5aac113074f7",
+        "src/content/packages/vramstoker/docs/adr/0014-a-standalone-broker-generates-its-own-caller-token.md": "fc70d17628128d0b46be34469f977ae13c487dc932435c9a1d300bf013188444",
+        "src/content/packages/vramstoker/docs/adr/0015-operators-edit-services-and-nodes-with-their-own-token.md": "61973ec061e5bd0231b2ad172fac76375c52284bfb107ff03ceb734a41887732",
+        "src/content/packages/vramstoker/docs/adr/0016-outside-clients-read-a-versioned-surface.md": "7247f032a0a70f53fb204399bc672278ebe6f425ec425154175ad67a270d0344",
+        "src/content/packages/vramstoker/docs/adr/0017-ingress-relaxes-the-write-guard-and-grants-nothing.md": "aa1cadd464d33fa8b293eef61fb8cb736c30bab3af54f7aed2a6f30882180a06",
+        "src/content/packages/vramstoker/docs/adr/0018-the-broker-advertises-itself-over-zeroconf-only-when-asked.md": "9c08d91d9af3c7c60f14da346b97c6dd0d9c805b36de7423b7c69aa13eae21ca",
+        "src/content/packages/vramstoker/docs/adr/0019-the-operator-pairs-an-agent-with-one-command.md": "b8e06efe1701be0dc86eafe78e5bee0d11b87c5bc080c23dad4f317b5e0769be",
+        "src/content/packages/vramstoker/docs/adr/0020-forgetting-an-announced-node-takes-the-operator-token.md": "0e784c3079d58c9d760b4e4dac45bd98bd05ff015cbd218a56c62e5e665cb3cc",
+        "src/content/packages/vramstoker/docs/adr/0021-an-operator-approves-an-announced-node-before-it-gets-admin-tokens.md": "946d43739f1064d5769ee1546087a00bc2a574a762b0b3fd98b3077395c0dc05",
+        "src/content/packages/vramstoker/docs/adr/0022-ask-lower-classes-to-yield-and-end-them-after-a-grace.md": "b7e21b7068a3a8df55cc7b440d8c958d743f9a2289df7e986dc8a27e22ae1eea",
+        "src/content/packages/vramstoker/docs/adr/0023-answer-only-to-private-host-names.md": "63949b2df5501ba58b50e95e0c379936424d41b11eae6c7cefe68acfa2b650d8",
+        "src/content/packages/vramstoker/docs/adr/0024-admin-reads-and-agent-snapshots-need-a-token.md": "03046956f9acd8f412664ab002792d54649d604473cf09fd3015ef28658d1602",
+        "src/content/packages/vramstoker/docs/adr/0025-an-operator-approves-a-tenants-services.md": "c262fddb6bffb67a10b99d461629003d241294082d6248fd134c285ff890ac34",
+        "src/content/packages/vramstoker/docs/adr/0026-an-approval-covers-the-lease-targets-a-service-claims.md": "fd73dd9b8efd58a2131d8b707a5056f724ca5e146bd3e181d51f44144744de74",
+        "src/content/packages/vramstoker/docs/adr/0027-a-token-less-agent-shows-its-inventory-to-its-own-machine.md": "6010f86171aeef1728d7620d91d3a593eee289feeb7cd6601ad07bc190108ccd",
+        "src/content/packages/vramstoker/docs/adr/0028-serve-a-loopback-only-port-only-on-its-own-machine.md": "0a6e1d4d796615e75e5f3648db56d55be4079086d062377d5ce691b45e4e8e46",
+        "src/content/packages/vramstoker/docs/adr/0029-the-agent-reads-its-token-from-a-file.md": "6c2c83be497ab73b2dbd76477767086f7418b54b8e993fefd8efb1b468c76099",
+        "src/content/packages/vramstoker/docs/adr/0030-a-policy-window-never-raises-a-lease-above-its-class-ceiling.md": "1be079488f6955aa5c588aa91fe906175752e6756f92c3ac85411f4a61ee3e9a",
+        "src/content/packages/vramstoker/docs/adr/0031-put-a-vllm-or-sglang-to-sleep-only-where-asked-and-wake-it-for-a-lease.md": "01f137b04b2d585b9ef4eb565cdf9e4d8a913134900a205a09b977f07d9089df",
+        "src/content/packages/vramstoker/docs/adr/0032-a-benchmark-is-a-caller-that-takes-a-lease.md": "4f3acfcbdf2b86604431b55cdc0fafafc7f046dabd29841d4488408e3062d2d8",
+        "src/content/packages/vramstoker/docs/adr/0033-rename-to-vramstoker-and-keep-reading-the-old-names.md": "22b4e6757d024f8bd9383582f85595bb56c93e3c44a6b8e3b33beb38ba783c2d",
+        "src/content/packages/vramstoker/docs/adr/README.md": "19e5ca2da903cdfa9e17fe01567bcd46049202c4ee3d8f0e9f6951da3532bf6f",
+        "src/content/packages/vramstoker/docs/install.md": "8a9730551a7cd1670e03617ba53f4a052aea7248a1498bab19506ec99cce5e91",
+        "src/content/packages/vramstoker/docs/operating.md": "f6b27944665c979c89dc4e8977d6c07916fc6389fc37e2ac4b3e433b5aa9acec",
+        "src/content/packages/vramstoker/README.md": "8df6b2b3616d11f93bf39cae120ddf9c1c092ba12a2189ababa583e7e04c7a10"
       }
     },
     "herald": {

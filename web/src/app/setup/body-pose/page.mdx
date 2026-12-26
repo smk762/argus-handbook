@@ -72,7 +72,7 @@ Read these before acting on any pose number.
   model the project found. Anyone with a commercial use should make their own
   assessment ([the licence position](/packages/puppet/models#the-licence-position)).
 - **GPU lease contention.** Puppet's GPU image takes its own GPU lease (kind
-  `pose`) through argus-iris or the host lease. A caller that holds a lease on
+  `pose`) through vramstoker or the host lease. A caller that holds a lease on
   the same GPU while it waits for puppet's answer can starve it: puppet answers
   `503 GPU busy`, the caller retries a few times, then counts the images as
   failed. Running puppet on the CPU image takes no lease and avoids this

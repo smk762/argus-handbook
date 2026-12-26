@@ -3,4 +3,9 @@
 /docs              /           301
 /docs/             /           301
 /docs/setup/*      /setup/:splat     301
+/docs/packages/iris    /packages/vramstoker         301
+/docs/packages/iris/*  /packages/vramstoker/:splat  301
 /docs/packages/*   /packages/:splat  301
+# argus-iris was renamed to vramstoker. PyPI, posts and READMEs link the old address.
+/packages/iris     /packages/vramstoker         301
+/packages/iris/*   /packages/vramstoker/:splat  301
