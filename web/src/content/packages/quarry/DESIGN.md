@@ -158,6 +158,16 @@ class SourceRecord(BaseModel):
 under `<category>/<subject>/`. (`PortraitRecord` / `Person` remain importable as
 backward-compatible aliases of `SourceRecord` / `Subject`.)
 
+**Taxonomy ownership.** The four category names above are quarry's own local
+copy: `models.py`, `store.py` and `SliceSpec` (§9) define and check them here,
+and nothing imports the set from argus-cortex. argus-cortex owns the suite-wide
+taxonomy and wire vocabulary (its `taxonomy.py` and `wire.py`), and the curator
+and lens consume that vocabulary. The copy here is therefore not sourced from
+cortex and can drift from it. Any change to the category set in quarry needs a
+matching change in argus-cortex in the same release, and this list is the place
+to check it. Sourcing the set from cortex directly (rather than mirroring it) is
+an open follow-up, not something this doc claims is done.
+
 ### The subject seeds (Q2, resolved: hybrid + per-category)
 
 The subject list is decoupled from the downloaders. `subjects.py` supplies the
@@ -424,9 +434,11 @@ Next.js frontend, so:
   Filters run inside the vector search as a FAISS bitmap selector, so ranking
   never post-filters a page empty. The text tower is an optional, lazy extra
   (`[search]`) so the default install stays torch-free. No sibling serves CLIP
-  text embeddings, and quarry does not depend on cortex. This is ranking only:
-  it records nothing and never drives dedup (that is still `sha256`, and
-  near-dup selection is curator's).
+  text embeddings, and the semantic/CLIP search path does not depend on cortex
+  (quarry depends on `argus-cortex` for its HTTP `server.api_token` dependency
+  and `install_health` / `ServiceHealth` contract, not for CLIP embeddings).
+  This is ranking only: it records nothing and never drives dedup (that is still
+  `sha256`, and near-dup selection is curator's).
 
 Strictly read-only means the *store*, not just the routes. The server opens the
 pool via `ProvenanceStore.open_readable()`, which never mkdirs, never migrates
