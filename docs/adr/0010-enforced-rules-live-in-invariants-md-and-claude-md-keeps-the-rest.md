@@ -43,6 +43,7 @@ No other option is recorded.
 - Good: `CLAUDE.md` fell to 6,823 bytes, under the budget (#54).
 - Good: the rules with no check are now listed as such: nothing under `/wiki/`, never papering over an opsec hit,
   React never writing the theme, no Cloudflare changes from an agent, the branch rules (#54, "Gap rows kept").
+  The `/wiki/` rule has had a check since #105.
 - Bad: a row is only as true as its citation. Each cited test, script and job was opened by hand to confirm it exists
   (#54), and no test or workflow in this repo reads `INVARIANTS.md` to check that a row still names a real test.
 - Bad: the split left one conflict for a person: the Branches text described a production deploy from `dev` after

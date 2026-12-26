@@ -14,7 +14,7 @@ that cover the whole suite; Studio keeps only its captioning concept pages (`/do
 - `/`: what the suite is. `/setup/…`: hand-written setup pages, one per external service under
   `/setup/services/<id>`. `/packages/…`: each package's README, `docs/*.md` and ADRs, imported from its `dev` branch.
 - `/wiki/` is **reserved** for the DeepWiki export (ai-code-auditor#8, section 3), built from the private
-  `smk762/argus-docs` bundle. Don't put other pages under `/wiki/`. Never push to `smk762/argus-docs` or change it
+  `smk762/argus-docs` bundle. Never push to `smk762/argus-docs` or change it
   from here.
 - Imported docs live in `web/src/content/packages/<short>/` and `web/public/package-docs/<short>/`, recorded in
   `web/schema/docs.json`; `web/vendor/dh/` is the vendored Dragonhound shared layer.
@@ -66,9 +66,8 @@ node web/vendor/dh/sync-shared.mjs --check . --against https://dragonhound.dev/b
   `headers()`/`redirects()` in next.config, or runtime config. Redirects go in `public/_redirects`, headers in
   `scripts/csp.mjs`'s `HEADERS` (written to `out/_headers`).
 - **CSP is generated at build time** (`scripts/csp.mjs`). Its one third-party origin is the Cloudflare Web Analytics
-  script Cloudflare adds at the edge ([ADR-0006](docs/adr/0006-static-export-only-with-a-build-time-hash-csp-and-no-raw-html.md));
-  add no other. The only script we add is the
-  external theme script. No `dangerouslySetInnerHTML`, no `rehype-raw`, no inline `<script>`, no remote images.
+  script Cloudflare adds at the edge ([ADR-0006](docs/adr/0006-static-export-only-with-a-build-time-hash-csp-and-no-raw-html.md)).
+  The only script we add is the external theme script. No remote images.
   JSON-LD is written into the exported HTML by `scripts/jsonld.mjs` after `next build` (data, not a running script);
   `csp.mjs` then hashes that block with the rest.
 - **Links.** Internal routes have no `/docs` prefix. Studio's tools and captioning pages are absolute

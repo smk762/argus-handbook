@@ -43,9 +43,9 @@ Links inside the site are a separate check, in `packageDocs.test.ts` (`INVARIANT
 - Good: a renamed heading or a moved page fails naming the anchor and the repo that links it (#3).
 - Bad: the list is kept by hand. It was built by searching every suite repo's default branch once (#3), and a link
   added in another repo later is not covered until someone adds its line (`inbound.json` `$comment`).
-- Bad: the daily sync job does not build the site, so it does not run this check, and a PR it opens does not trigger
-  `ci.yml` until a person reopens it or pushes to it (`docs-drift.yml` header and steps). #3 expected a drift PR to run
-  CI.
+- Bad: a PR the daily sync job opens does not trigger `ci.yml` until a person reopens it or pushes to it
+  (`docs-drift.yml` header and steps). #3 expected a drift PR to run CI. The job did not run this check either until
+  #105; it now builds the site and runs it before it opens the PR.
 
 ## When to revisit
 

@@ -65,20 +65,3 @@ export function Tooltip({ text, children, className = "" }: { text: string; chil
     </span>
   );
 }
-
-/** A small "i" beside a label that explains it. Focusable, and a click does not reach the label it sits in. */
-export function Info({ text }: { text: string }) {
-  return (
-    <Tooltip text={text} className="shrink-0 align-middle">
-      <span
-        role="img"
-        tabIndex={0}
-        aria-label={text}
-        className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-muted text-[9px] leading-none font-semibold text-muted hover:border-foreground hover:text-foreground focus-visible:outline focus-visible:outline-accent-purple"
-        onClick={(event) => event.preventDefault()}
-      >
-        i
-      </span>
-    </Tooltip>
-  );
-}
