@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- vramstoker's pages link PyPI, now that 0.8.0 is out there.
+
 ## [0.3.1] - 2026-12-26
 
 ### Fixed

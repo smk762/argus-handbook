@@ -204,8 +204,6 @@ export const PACKAGES = [
     package: "vramstoker",
     repo: "smk762/vramstoker",
     docs: ["README.md", "docs/install.md", "docs/operating.md"],
-    // Published there as argus-iris up to 0.7.0. Drop this line once 0.8.0, the first release under this name, is out.
-    pypi: false,
   },
   {
     short: "herald",
