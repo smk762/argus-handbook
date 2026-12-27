@@ -9,15 +9,27 @@ const WEB = join(__dirname, "..", "..");
 const ROOT = join(WEB, "..");
 const read = (path: string) => readFileSync(path, "utf8");
 
-const testFiles = new Map(
-  readdirSync(join(WEB, "src"), { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.test\.tsx?$/.test(entry.name))
-    .map((entry) => [entry.name, join(entry.parentPath, entry.name)]),
-);
+const testFiles = new Map<string, string[]>();
+for (const entry of readdirSync(join(WEB, "src"), { recursive: true, withFileTypes: true })) {
+  if (entry.isFile() && /\.test\.tsx?$/.test(entry.name)) {
+    testFiles.set(entry.name, [...(testFiles.get(entry.name) ?? []), join(entry.parentPath, entry.name)]);
+  }
+}
+
+function resolveTestFile(name: string, files = testFiles): string | undefined {
+  if (name.includes("/")) return join(WEB, "src", name);
+  const matches = files.get(basename(name)) ?? [];
+  return matches.length === 1 ? matches[0] : undefined;
+}
 
 /** The file a backticked name refers to, or undefined if the name isn't a file. */
-function cited(name: string): string | undefined {
-  if (/\.test\.tsx?$/.test(name)) return testFiles.get(basename(name)) ?? join(WEB, "src", name);
+function cited(name: string): string | "ambiguous" | undefined {
+  if (/\.test\.tsx?$/.test(name)) {
+    if (name.includes("/")) return resolveTestFile(name) ?? join(WEB, "src", name);
+    const matches = testFiles.get(name) ?? [];
+    if (matches.length > 1) return "ambiguous";
+    return matches[0] ?? join(WEB, "src", name);
+  }
   if (/\.yml$/.test(name)) return join(ROOT, ".github", "workflows", name);
   if (/^(web\/)?scripts\/\S+\.mjs$/.test(name)) return join(WEB, name.replace(/^web\//, ""));
   return undefined;
@@ -34,6 +46,10 @@ function problems(cell: string): string[] {
       if (run && !scripts[run]) found.push(`no npm script ${run}`);
       const path = cited(code);
       if (!path) continue;
+      if (path === "ambiguous") {
+        found.push(`ambiguous test file ${code}`);
+        continue;
+      }
       file = path;
       if (!existsSync(path)) found.push(`no file ${code}`);
     } else if (job) {
@@ -67,6 +83,14 @@ describe.skipIf(!existsSync(INVARIANTS) && process.env.GITHUB_ACTIONS !== "true"
     const names = cells().filter((cell) => cell.startsWith("Bombadil")).flatMap((cell) => [...cell.split("(")[0].matchAll(/`(\w+)`/g)]);
     expect(names.length).toBeGreaterThan(5);
     for (const [, name] of names) expect(spec, name).toMatch(new RegExp(`\\b${name}\\b`));
+  });
+
+  it("does not resolve an ambiguous test basename", () => {
+    const files = new Map([
+      ["shared.test.ts", [join(WEB, "src", "one", "shared.test.ts"), join(WEB, "src", "two", "shared.test.ts")]],
+    ]);
+    expect(resolveTestFile("shared.test.ts", files)).toBeUndefined();
+    expect(resolveTestFile("one/shared.test.ts", files)).toBe(join(WEB, "src", "one", "shared.test.ts"));
   });
 
   it("reports a missing file, test name, job and script", () => {
