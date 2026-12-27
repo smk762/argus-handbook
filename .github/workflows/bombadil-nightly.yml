@@ -10,7 +10,10 @@ on:
   workflow_dispatch:
     inputs:
       time-limit:
-        description: How long Bombadil explores (up to 100m)
+        description: How long Bombadil explores
+        # A fixed list: a longer run would be killed by timeout-minutes before it reports.
+        type: choice
+        options: [5m, 15m, 45m, 100m]
         default: 45m
 
 permissions:

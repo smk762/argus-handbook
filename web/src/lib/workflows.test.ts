@@ -148,10 +148,61 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
     expect(commands).toEqual(["npm run docs:check", "npm test", "npm run build", "npm run check:inbound"]);
   });
 
-  // Audit pack-argus-handbook-2426b1ac91: close the blocked issue only once the PR step succeeds when packages moved.
-  it("closes the blocked issue only after the pr step succeeds when packages moved", () => {
+  // Audit packs argus-handbook-2426b1ac91 and -5347394aae: with packages moved, close the blocked issue only once synced.
+  it("closes the blocked issue only when the pr step says it synced", () => {
     const text = readFileSync(DOCS_DRIFT, "utf8");
-    expect(text).toContain("steps.compare.outputs.moved == '' || (steps.check.outcome == 'success' && steps.pr.outcome == 'success')");
+    expect(text).toContain("- if: steps.compare.outputs.moved == '' || steps.pr.outputs.synced == 'true'\n");
+  });
+
+  /** Runs the pr step against stand-ins for git, gh and jq, and returns what it wrote to GITHUB_OUTPUT. */
+  function runPrStep({ changed, sameBranch, author, openPr }: { changed: boolean; sameBranch: boolean; author: string; openPr: string }) {
+    const tmp = mkdtempSync(join(tmpdir(), "handbook-drift-pr-"));
+    try {
+      const stub = (name: string, lines: string[]) => {
+        writeFileSync(join(tmp, name), ["#!/bin/sh", ...lines].join("\n"));
+        chmodSync(join(tmp, name), 0o755);
+      };
+      stub("git", [
+        'case "$*" in',
+        `  "diff --quiet -- "*) exit ${changed ? 1 : 0} ;;`,
+        `  "diff --quiet origin/"*) exit ${sameBranch ? 0 : 1} ;;`,
+        "  rev-parse*) echo abc ;;",
+        `  log*) echo "${author}" ;;`,
+        "esac",
+      ]);
+      stub("gh", [`case "$*" in "pr list"*) echo "${openPr}" ;; esac`]);
+      stub("jq", ["echo summary"]);
+      const out = join(tmp, "output");
+      writeFileSync(out, "");
+      const script = readFileSync(DOCS_DRIFT, "utf8")
+        .split("- id: pr\n")[1]
+        .split("run: |\n")[1]
+        .split("\n\n      - ")[0]
+        .replace(/^ {10}/gm, "")
+        .replaceAll("${{ github.repository }}", "smk762/argus-handbook");
+      const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, BRANCH: "chore/docs-sync", MOVED: "demo", GITHUB_OUTPUT: out };
+      const res = spawnSync("bash", ["-e", "-c", script], { cwd: tmp, env, encoding: "utf8" });
+      expect(res.status, res.stderr).toBe(0);
+      return readFileSync(out, "utf8");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  const BOT = "41898282+github-actions[bot]@users.noreply.github.com";
+
+  it("does not report a sync when it skips the push to keep a person's commit", () => {
+    expect(runPrStep({ changed: true, sameBranch: false, author: "someone@example.com", openPr: "7" })).toBe("");
+  });
+
+  it("does not report a sync when the branch holds the docs but no PR is open", () => {
+    expect(runPrStep({ changed: true, sameBranch: true, author: BOT, openPr: "" })).toBe("");
+  });
+
+  it("reports a sync when it pushes, when an open PR already holds the docs, and when nothing changed", () => {
+    expect(runPrStep({ changed: true, sameBranch: false, author: BOT, openPr: "" })).toBe("synced=true\n");
+    expect(runPrStep({ changed: true, sameBranch: true, author: BOT, openPr: "7" })).toBe("synced=true\n");
+    expect(runPrStep({ changed: false, sameBranch: false, author: BOT, openPr: "" })).toBe("synced=true\n");
   });
 });
 
@@ -168,6 +219,33 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
     const text = readFileSync(DEPLOY, "utf8");
     expect(text).toContain("cancel-in-progress: false");
     expect(text).not.toContain("group: pages-${{ github.ref }}\n");
+  });
+
+  // Audit pack-argus-handbook-95736c11c9: a late CI run for an older dev commit must not replace a newer one on staging.
+  it("skips a workflow_run deploy whose commit is no longer the tip of dev", () => {
+    const text = readFileSync(DEPLOY, "utf8");
+    const script = text.split("- id: tip\n")[1].split("run: |\n")[1].split("\n\n      - ")[0].replace(/^ {10}/gm, "");
+    const run = (head: string) => {
+      const tmp = mkdtempSync(join(tmpdir(), "handbook-deploy-tip-"));
+      try {
+        writeFileSync(join(tmp, "gh"), "#!/bin/sh\necho newest\n");
+        chmodSync(join(tmp, "gh"), 0o755);
+        const out = join(tmp, "output");
+        writeFileSync(out, "");
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, REPO: "o/r", HEAD_SHA: head, GITHUB_OUTPUT: out };
+        const res = spawnSync("bash", ["-e", "-c", script], { env, encoding: "utf8" });
+        expect(res.status, res.stderr).toBe(0);
+        return readFileSync(out, "utf8");
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    };
+    expect(run("older")).toBe("stale=true\n");
+    expect(run("newest")).toBe("");
+    // Every step after the check is skipped for a stale commit.
+    const after = text.split("- id: tip\n")[1].split("\n\n      - ").slice(1);
+    expect(after.length).toBeGreaterThan(3);
+    for (const step of after) expect(step).toContain("steps.tip.outputs.stale != 'true'");
   });
 });
 
@@ -187,6 +265,17 @@ describe.skipIf(!existsSync(WORKFLOWS) && process.env.GITHUB_ACTIONS !== "true")
     const shared = (name: string) => Object.fromEntries(Object.entries(bombadilInputs(name)).filter(([key]) => !own.includes(key)));
     expect(shared("ci.yml")).toHaveProperty("build-command");
     expect(shared("bombadil-nightly.yml")).toEqual(shared("ci.yml"));
+  });
+
+  // Audit pack-argus-handbook-b0f01f2718: a run longer than the job's timeout is killed before it reports.
+  it("offers only nightly run lengths that fit inside the job's timeout", () => {
+    const text = read("bombadil-nightly.yml");
+    const timeLimit = text.split("      time-limit:\n")[1].split("\n\n")[0];
+    expect(timeLimit).toContain("type: choice");
+    const minutes = /options: \[(.+)\]/.exec(timeLimit)![1].split(",").map((option) => Number(option.trim().replace(/m$/, "")));
+    const timeout = Number(bombadilInputs("bombadil-nightly.yml")["timeout-minutes"]);
+    // Ten minutes for the install, the build and the trace upload.
+    expect(Math.max(...minutes)).toBeLessThanOrEqual(timeout - 10);
   });
 
   it("runs the Bombadil version that types the spec", () => {

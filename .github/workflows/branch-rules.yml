@@ -1,0 +1,17 @@
+name: Branch rules
+
+# CLAUDE.md "Branches": a PR into main comes only from dev, and main never holds a commit or a change that dev doesn't.
+# The checks are argus-ci's reusable workflow.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited] # edited: a PR retargeted to main is checked again
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  branch-rules:
+    uses: smk762/argus-ci/.github/workflows/branch-rules.yml@dd40808a3533b9936005c0c75af4246aadee5c59 # v1.5.1
