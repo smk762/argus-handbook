@@ -33,7 +33,10 @@ function problems(cell: string): string[] {
       const run = /^npm (?:run )?([\w:-]+)$/.exec(code)?.[1];
       if (run && !scripts[run]) found.push(`no npm script ${run}`);
       const path = cited(code);
-      if (!path) continue;
+      if (!path) {
+        file = undefined;
+        continue;
+      }
       file = path;
       if (!existsSync(path)) found.push(`no file ${code}`);
     } else if (job) {
@@ -74,5 +77,10 @@ describe.skipIf(!existsSync(INVARIANTS) && process.env.GITHUB_ACTIONS !== "true"
     expect(problems('`invariants.test.ts` "no such' + ' test name"')).toHaveLength(1);
     expect(problems("`ci.yml` job `no-such-job`")).toEqual(["no job no-such-job"]);
     expect(problems("`npm run no:such`")).toEqual(["no npm script no:such"]);
+  });
+
+  it("does not carry a file citation past an unknown backticked name", () => {
+    expect(problems('`ci.yml` `Bombadil` "not a title in ci.yml"')).toEqual([]);
+    expect(problems("`ci.yml` `Bombadil` job `check`")).toEqual(["no job check"]);
   });
 });
