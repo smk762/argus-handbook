@@ -1,5 +1,5 @@
 import { readdirSync } from "node:fs";
-import { relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -31,6 +31,18 @@ describe("the sitemap", () => {
 
   it("has only the site's own absolute URLs", () => {
     for (const url of urls) expect(url.startsWith(`${SITE_URL}/`), url).toBe(true);
+  });
+
+  it("leaves /wiki/ to the DeepWiki export: no route, app file or public file is under it", () => {
+    const files = (dir: string) =>
+      readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep))
+        // A route group, `(name)`, is not part of the address.
+        .map((parts) => parts.filter((part) => !/^\(.*\)$/.test(part)).join("/"));
+    const paths = [...urls.map((url) => new URL(url).pathname.slice(1)), ...files(__dirname), ...files(join(__dirname, "..", "..", "public"))];
+    expect(paths).toContain("_redirects");
+    expect(paths.filter((path) => /^wiki(?:[/.]|$)/i.test(path))).toEqual([]);
   });
 
   it("is named in robots.txt", () => {

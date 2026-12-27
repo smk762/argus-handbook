@@ -14,9 +14,6 @@ export const STUDIO_URL = "https://studio.dragonhound.dev/";
 export const LIGHTBOX_URL = "https://lightbox.dragonhound.dev/";
 export const REALMS_URL = "https://realms.dragonhound.dev/";
 
-/** A page of the Studio demo (its tools and its captioning concept pages stayed there). */
-export const studioHref = (path = "/"): string => new URL(path, STUDIO_URL).href;
-
 export const DEMOS = [
   { label: "Studio", href: STUDIO_URL, about: "the suite's web UI: caption, curate, train configs, evaluate, bake maps" },
   { label: "Lightbox", href: LIGHTBOX_URL, about: "a photo gallery navigated by argus-lens captions" },
