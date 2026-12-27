@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A CI run for an older `dev` commit that finishes late no longer deploys it over a newer one on staging.
+- The docs drift job keeps its "Package docs sync blocked" issue open when it skips the push to keep a person's commit.
+- The nightly Bombadil run length is chosen from a list, so it can't exceed the job's timeout.
+- The dependency pin tests refuse every release below the patched one, not only the audited version.
+
+### Added
+
+- CI checks the branch rules: `main` follows `dev`.
+- A test that every check `INVARIANTS.md` cites exists.
+
 ### Changed
 
 - The daily docs drift job builds the site and checks other repos' links into it (`check:inbound`) before it opens its PR. A synced doc that renamed a heading another repo links to used to pass the job.

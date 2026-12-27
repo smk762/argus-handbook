@@ -111,6 +111,7 @@ jobs:
         run: |
           if git diff --quiet -- schema/docs.json; then
             echo "Nothing changed after the pull."
+            echo "synced=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           bot_email="41898282+github-actions[bot]@users.noreply.github.com"
@@ -119,6 +120,10 @@ jobs:
             remote_sha=$(git rev-parse "origin/$BRANCH")
             if git diff --quiet "origin/$BRANCH" -- schema/docs.json src/content/packages public/package-docs; then
               echo "origin/$BRANCH already has the same synced docs; leaving it untouched."
+              # Without an open PR those docs are not on their way to dev.
+              if [ -n "$(gh pr list --head "$BRANCH" --base dev --state open --json number --jq '.[0].number // empty')" ]; then
+                echo "synced=true" >> "$GITHUB_OUTPUT"
+              fi
               exit 0
             fi
             last_author=$(git log -1 --format='%ae' "origin/$BRANCH")
@@ -150,6 +155,7 @@ jobs:
           else
             gh pr create --base dev --head "$BRANCH" --title "chore(docs): sync package docs to dev HEAD" --body "$body"
           fi
+          echo "synced=true" >> "$GITHUB_OUTPUT"
 
       - if: steps.compare.outputs.moved != '' && (steps.pull.outcome == 'failure' || steps.lint.outcome == 'failure' || steps.check.outcome == 'failure')
         env:
@@ -176,8 +182,9 @@ jobs:
           fi
 
       # The issue above is this job's own, so it also closes it: #61 stayed open
-      # for days after the sync it reported had gone through (#85).
-      - if: steps.compare.outputs.moved == '' || (steps.check.outcome == 'success' && steps.pr.outcome == 'success')
+      # for days after the sync it reported had gone through (#85). The pr step
+      # succeeds when it skips a push too, so it says itself whether it synced.
+      - if: steps.compare.outputs.moved == '' || steps.pr.outputs.synced == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

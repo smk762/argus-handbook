@@ -44,10 +44,11 @@ No other option is recorded.
 - Good: the rules with no check are now listed as such: nothing under `/wiki/`, never papering over an opsec hit,
   React never writing the theme, no Cloudflare changes from an agent, the branch rules (#54, "Gap rows kept").
   The `/wiki/` rule has had a check since #105.
-- Bad: a row is only as true as its citation. Each cited test, script and job was opened by hand to confirm it exists
-  (#54), and no test or workflow in this repo reads `INVARIANTS.md` to check that a row still names a real test.
-- Bad: the split left one conflict for a person: the Branches text described a production deploy from `dev` after
-  `deploy.yml` had moved to release tags (#54, "Conflict left for a person").
+- A row is only as true as its citation. Each was first opened by hand (#54); `invariants.test.ts` now checks that
+  every cited test, script, workflow and job exists.
+- The split left one conflict for a person: the Branches text described a production deploy from `dev` after
+  `deploy.yml` had moved to release tags (#54, "Conflict left for a person"). `CLAUDE.md` "Branches" now says
+  production deploys from a release tag.
 
 ## When to revisit
 
