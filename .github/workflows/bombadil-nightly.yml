@@ -2,7 +2,7 @@ name: Bombadil nightly
 
 # The long random walk: the spec and build of ci.yml's `bombadil` job, which has one minute on a pull request, for 45
 # minutes on dev. It goes on past a violation, then fails: the run's summary names the property and has the replay
-# commands, and the trace is its artifact. Keep the build inputs in step with ci.yml.
+# commands, and the trace is its artifact. The build inputs match ci.yml's (web/src/lib/workflows.test.ts).
 
 on:
   schedule:

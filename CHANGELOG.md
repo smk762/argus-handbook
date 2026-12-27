@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The daily docs drift job builds the site and checks other repos' links into it (`check:inbound`) before it opens its PR. A synced doc that renamed a heading another repo links to used to pass the job.
+- Rules that were only written down now have a check: no raw HTML or inline script in hand-written code, one third-party origin in the CSP, nothing under `/wiki/`, one Node and one Bombadil version across the workflows, and one version in `package.json` and `package-lock.json`.
+
 ## [0.3.1] - 2026-12-26
 
 ### Fixed

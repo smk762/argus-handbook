@@ -1,6 +1,7 @@
-// Checks for the scheduled and deploy GitHub Actions workflows (docs-links.yml, docs-drift.yml, deploy.yml).
+// Checks for the GitHub Actions workflows: the scheduled and deploy ones (docs-links.yml, docs-drift.yml, deploy.yml),
+// and the inputs that have to agree between workflows.
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -140,6 +141,13 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
     expect(text).toContain("npm ci --ignore-scripts");
   });
 
+  // #105: the PR does not trigger ci.yml, so a synced doc that renames a heading other repos link to has to fail here.
+  it("builds the site and checks other repos' links before it opens the PR", () => {
+    const check = readFileSync(DOCS_DRIFT, "utf8").split("- id: check\n")[1].split("\n\n      - ")[0];
+    const commands = check.split("run: |\n")[1].trim().split(/\n\s*/);
+    expect(commands).toEqual(["npm run docs:check", "npm test", "npm run build", "npm run check:inbound"]);
+  });
+
   // Audit pack-argus-handbook-2426b1ac91: close the blocked issue only once the PR step succeeds when packages moved.
   it("closes the blocked issue only after the pr step succeeds when packages moved", () => {
     const text = readFileSync(DOCS_DRIFT, "utf8");
@@ -160,5 +168,37 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
     const text = readFileSync(DEPLOY, "utf8");
     expect(text).toContain("cancel-in-progress: false");
     expect(text).not.toContain("group: pages-${{ github.ref }}\n");
+  });
+});
+
+describe.skipIf(!existsSync(WORKFLOWS) && process.env.GITHUB_ACTIONS !== "true")("inputs shared between workflows", () => {
+  const read = (name: string) => readFileSync(join(WORKFLOWS, name), "utf8");
+
+  /** The `with:` inputs of a workflow's `bombadil` job. */
+  const bombadilInputs = (name: string): Record<string, string> => {
+    const job = read(name).split("\n  bombadil:\n")[1].split(/\n {2}\S/)[0];
+    const inputs = [...job.split("\n    with:\n")[1].matchAll(/^ {6}([\w-]+): (.*)$/gm)];
+    return Object.fromEntries(inputs.map(([, key, value]) => [key, value.replace(/^"(.*)"$/, "$1")]));
+  };
+
+  it("gives both Bombadil runs the same build, spec and version", () => {
+    // How long a run is and what a violation does are each run's own; every other input has to match.
+    const own = ["time-limit", "timeout-minutes", "exit-on-violation", "continue-on-error"];
+    const shared = (name: string) => Object.fromEntries(Object.entries(bombadilInputs(name)).filter(([key]) => !own.includes(key)));
+    expect(shared("ci.yml")).toHaveProperty("build-command");
+    expect(shared("bombadil-nightly.yml")).toEqual(shared("ci.yml"));
+  });
+
+  it("runs the Bombadil version that types the spec", () => {
+    const { devDependencies } = JSON.parse(readFileSync(join(__dirname, "..", "..", "package.json"), "utf8"));
+    expect(bombadilInputs("ci.yml")["bombadil-version"]).toBe(devDependencies["@antithesishq/bombadil"]);
+  });
+
+  it("uses one Node version in every workflow", () => {
+    const versions = readdirSync(WORKFLOWS)
+      .filter((name) => /\.ya?ml$/.test(name))
+      .flatMap((name) => [...read(name).matchAll(/^\s*node-version: *["']?([^"'\s#]+)/gm)].map((match) => match[1]));
+    expect(versions.length).toBeGreaterThan(1);
+    expect([...new Set(versions)]).toHaveLength(1);
   });
 });

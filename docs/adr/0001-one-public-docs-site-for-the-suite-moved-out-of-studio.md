@@ -54,8 +54,8 @@ not recorded.
 - Bad: other repos now link into this site by page and heading, and nothing checked those links at first (#3). That
   check is [ADR-0008](0008-record-other-repos-links-into-the-site-and-check-them-after-the-build.md).
 - Bad: the custom domain had to be attached to the Pages project by hand, once (#1, "Manual step").
-- Gap: `/wiki/` is a reservation only. Nothing in `INVARIANTS.md` checks that no other page is put there (#54, "Gap
-  rows kept").
+- `/wiki/` was a reservation only, with no check that no other page is put there (#54, "Gap rows kept").
+  `sitemap.test.ts` now checks it (`INVARIANTS.md`, the `/wiki/` row; #105).
 
 ## When to revisit
 

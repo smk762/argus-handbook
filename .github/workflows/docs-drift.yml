@@ -3,17 +3,18 @@ name: Package docs drift
 # Daily: has any package's `dev` branch moved past the commit
 # web/schema/docs.json records for it? (Ported from argus-studio#170.) If so, re-import
 # every package's docs at its current dev HEAD (`npm run docs:pull`), check them
-# (`npm run docs:check` and the vitest suite, which holds the opsec gate, the
-# registry and every in-site link and anchor), and open or update one PR from
-# `chore/docs-sync` into dev. If the opsec gate refuses a doc, nothing is
+# (lint, typecheck, `npm run docs:check`, the vitest suite, which holds the opsec
+# gate, the registry and every in-site link and anchor, then the static export
+# and other repos' links into it, `npm run check:inbound`), and open or update one
+# PR from `chore/docs-sync` into dev. If the opsec gate refuses a doc, nothing is
 # written; open or update one issue instead, so the fix lands upstream. The next
 # run that finds the docs in step, or imports them cleanly, closes that issue.
 #
 # A PR opened or pushed with GITHUB_TOKEN does not trigger other workflows, so
 # ci.yml will not run on it by itself. As argus-cull's curator drift job does
-# (cull's .github/workflows/sync-drift.yml), this job runs the checks CI would
-# before it opens the PR, so the PR only exists when they pass. To get CI's own
-# checks on it, close and reopen the PR or push a commit to the branch (both
+# (cull's .github/workflows/sync-drift.yml), this job runs those checks
+# before it opens the PR, so the PR only exists when they pass. It leaves out
+# CI's browser checks (check:overflow, Bombadil). To get CI's own checks on it, close and reopen the PR or push a commit to the branch (both
 # count as a person's event).
 
 on:
@@ -99,6 +100,8 @@ jobs:
         run: |
           npm run docs:check
           npm test
+          npm run build
+          npm run check:inbound
 
       - id: pr
         if: steps.compare.outputs.moved != '' && steps.check.outcome == 'success'
@@ -135,7 +138,7 @@ jobs:
           else
             git push origin "$BRANCH"
           fi
-          body="Re-imports the package docs at each package's current \`dev\` HEAD (moved: $MOVED). \`docs:check\`, lint, typecheck and the vitest suite (opsec gate, registry, in-site links and anchors) passed in the drift job.
+          body="Re-imports the package docs at each package's current \`dev\` HEAD (moved: $MOVED). \`docs:check\`, lint, typecheck, the vitest suite (opsec gate, registry, in-site links and anchors), the build and \`check:inbound\` (other repos' links into the site) passed in the drift job; the browser checks (\`check:overflow\`, Bombadil) run only in CI.
 
           $summary
 
@@ -152,7 +155,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MOVED: ${{ steps.compare.outputs.moved }}
-          WHY: ${{ steps.pull.outcome == 'failure' && 'docs:pull refused the import (the opsec gate, or a file missing from a package) and wrote nothing' || 'the re-imported docs failed docs:check, lint, typecheck or the tests' }}
+          WHY: ${{ steps.pull.outcome == 'failure' && 'docs:pull refused the import (the opsec gate, or a file missing from a package) and wrote nothing' || 'the re-imported docs failed docs:check, lint, typecheck, the tests, the build or check:inbound' }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="Package docs sync blocked"
