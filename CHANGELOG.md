@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-27
+
 ### Fixed
 
 - A CI run for an older `dev` commit that finishes late no longer deploys it over a newer one on staging.
@@ -22,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - vramstoker's pages link PyPI, now that 0.8.0 is out there.
+- The package docs are re-imported at each package's current `dev` head.
 - The daily docs drift job builds the site and checks other repos' links into it (`check:inbound`) before it opens its PR. A synced doc that renamed a heading another repo links to used to pass the job.
 - Rules that were only written down now have a check: no raw HTML or inline script in hand-written code, one third-party origin in the CSP, nothing under `/wiki/`, one Node and one Bombadil version across the workflows, and one version in `package.json` and `package-lock.json`.
 
@@ -134,7 +137,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A link in a package doc's table no longer widens the page on a phone: the table's scroll wrapper is now positioned, so the link's visually hidden "(opens in new tab)" text stays inside it.
 - A theme choice survives a browser that blocks cookies (#11): the vendored Dragonhound shared layer is re-synced to dh-shared 1.2.10, which falls back to `localStorage`.
 
-[Unreleased]: https://github.com/smk762/argus-handbook/compare/v0.3.1...dev
+[Unreleased]: https://github.com/smk762/argus-handbook/compare/v0.3.2...dev
+[0.3.2]: https://github.com/smk762/argus-handbook/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/smk762/argus-handbook/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/smk762/argus-handbook/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/smk762/argus-handbook/compare/v0.1.0...v0.2.0
