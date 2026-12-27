@@ -2826,8 +2826,8 @@
       "package": "vramstoker",
       "repo": "smk762/vramstoker",
       "branch": "dev",
-      "commit": "c7d3187cfc29941264526ec423ab627807015496",
-      "version": "0.7.1.dev96+gc7d3187",
+      "commit": "518f5ab7cf838c7017c0c910f1155c126b254325",
+      "version": "0.8.0",
       "pages": [
         {
           "file": "README.md",
@@ -2963,10 +2963,12 @@
           "title": "0010. Deploy through Octopus Deploy, staged through a report-only broker that holds no secrets",
           "adr": {
             "number": 10,
-            "status": "accepted",
+            "status": "superseded",
             "date": "2026-11-27",
             "supersedes": [],
-            "supersededBy": []
+            "supersededBy": [
+              34
+            ]
           }
         },
         {
@@ -3248,11 +3250,25 @@
             "supersedes": [],
             "supersededBy": []
           }
+        },
+        {
+          "file": "docs/adr/0034-deploy-by-hand-and-keep-octopus-optional.md",
+          "slug": "adr/0034-deploy-by-hand-and-keep-octopus-optional",
+          "title": "0034. Deploy with the scripts in scripts/deploy/, run by hand; Octopus is an optional layer on top",
+          "adr": {
+            "number": 34,
+            "status": "accepted",
+            "date": "2026-12-26",
+            "supersedes": [
+              10
+            ],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
-        "public/package-docs/vramstoker/docs/demo.png": "99c8c2382a21b073d06e00de5ca93246431ab0cb1b3c8d781fb287cb02353fd7",
+        "public/package-docs/vramstoker/docs/demo.png": "99cff26d5a0a8fd43310213f074004b1361e57712c7f5791e835bdd2df8129bf",
         "src/content/packages/vramstoker/docs/adr/0001-decide-where-gpu-work-runs-never-run-it.md": "3c4790e82e09a72d0b21b15880ba2d6c41524f038c9d34fadec4d775f003eae8",
         "src/content/packages/vramstoker/docs/adr/0002-every-action-ships-report-only-first.md": "29c2d8a1df73971d342183528a8e1fa2e4cf8ec47217129f39126a65ba187d13",
         "src/content/packages/vramstoker/docs/adr/0003-busy-is-queued-never-a-4xx.md": "6023b483f716660f833096ab6a3d668c609cfe370721d9b09e7ad15813d10258",
@@ -3262,7 +3278,7 @@
         "src/content/packages/vramstoker/docs/adr/0007-judge-room-by-the-most-a-service-was-seen-to-hold.md": "032722136d23f78977dd28cc8482707c07e68cceb63a84eeae751f9b5f8e1f73",
         "src/content/packages/vramstoker/docs/adr/0008-place-a-registered-service-from-the-agents-inventory.md": "d32ab89c6f5aae03f624120a56ae25e648427835895117bebe227ae3bd076655",
         "src/content/packages/vramstoker/docs/adr/0009-build-the-suites-service-directory-from-container-labels.md": "7fc2e6fe0a4b846bd46d87942e6338a77d99bc9a6abfbe6c88ab8bf595284164",
-        "src/content/packages/vramstoker/docs/adr/0010-deploy-through-octopus-with-a-report-only-staging-broker.md": "9fa0d49f6add5ffc1981884b874730ae88b0457c3637c7e0ad32124cf0f6bfe6",
+        "src/content/packages/vramstoker/docs/adr/0010-deploy-through-octopus-with-a-report-only-staging-broker.md": "55a27e11958de4b0428a329ce2174a5278add3495fbc0a3ba91652f78eacd629",
         "src/content/packages/vramstoker/docs/adr/0011-the-broker-reads-its-tokens-from-a-broker-only-file.md": "f89fa88d213645821b67840f57eee5a967eb79977f92af6df8f4d353389c18fc",
         "src/content/packages/vramstoker/docs/adr/0012-an-announced-node-keeps-its-url-until-it-is-forgotten.md": "a30a6331df78c537c99af7c1937a7cd9e707ad14fa8502cc9ebabd96b9ac92e4",
         "src/content/packages/vramstoker/docs/adr/0013-close-every-write-route-while-the-caller-token-is-unset.md": "da63ed63d39e2b52c64196b68333e760c0c4fc7f1f1f8f55376f5aac113074f7",
@@ -3286,10 +3302,11 @@
         "src/content/packages/vramstoker/docs/adr/0031-put-a-vllm-or-sglang-to-sleep-only-where-asked-and-wake-it-for-a-lease.md": "01f137b04b2d585b9ef4eb565cdf9e4d8a913134900a205a09b977f07d9089df",
         "src/content/packages/vramstoker/docs/adr/0032-a-benchmark-is-a-caller-that-takes-a-lease.md": "4f3acfcbdf2b86604431b55cdc0fafafc7f046dabd29841d4488408e3062d2d8",
         "src/content/packages/vramstoker/docs/adr/0033-rename-to-vramstoker-and-keep-reading-the-old-names.md": "22b4e6757d024f8bd9383582f85595bb56c93e3c44a6b8e3b33beb38ba783c2d",
-        "src/content/packages/vramstoker/docs/adr/README.md": "19e5ca2da903cdfa9e17fe01567bcd46049202c4ee3d8f0e9f6951da3532bf6f",
+        "src/content/packages/vramstoker/docs/adr/0034-deploy-by-hand-and-keep-octopus-optional.md": "3319bea7f01cad3beb446a3d1729c6309c1fe7c64645611bf8738ce1a1f5d402",
+        "src/content/packages/vramstoker/docs/adr/README.md": "73b94de82f790036e7ed8517f01a25239968d68002c979490b7d03be110a7eb1",
         "src/content/packages/vramstoker/docs/install.md": "8a9730551a7cd1670e03617ba53f4a052aea7248a1498bab19506ec99cce5e91",
-        "src/content/packages/vramstoker/docs/operating.md": "f6b27944665c979c89dc4e8977d6c07916fc6389fc37e2ac4b3e433b5aa9acec",
-        "src/content/packages/vramstoker/README.md": "8df6b2b3616d11f93bf39cae120ddf9c1c092ba12a2189ababa583e7e04c7a10"
+        "src/content/packages/vramstoker/docs/operating.md": "27c17a954a93c8e3d3a834e5fbed2cabb75b4cc26a1f39c30574699719d646b7",
+        "src/content/packages/vramstoker/README.md": "f15b4d13379da024bb49564c79aa94819edd4c44e71f44b9116cd7121a7ed021"
       }
     },
     "herald": {
