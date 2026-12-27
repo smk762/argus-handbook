@@ -45,20 +45,26 @@ function problems(cell: string): string[] {
   return found;
 }
 
-const cells = read(join(ROOT, "INVARIANTS.md"))
-  .split("\n")
-  .filter((line) => line.startsWith("| ") && !line.startsWith("| Never"))
-  .map((line) => line.split(" | ").at(-1)!.replace(/ \|$/, ""));
+const INVARIANTS = join(ROOT, "INVARIANTS.md");
 
-describe("INVARIANTS.md", () => {
+/** The last column of every table row. */
+const cells = () =>
+  read(INVARIANTS)
+    .split("\n")
+    .filter((line) => line.startsWith("| ") && !line.startsWith("| Never"))
+    .map((line) => line.split(" | ").at(-1)!.replace(/ \|$/, ""));
+
+// Skipped where only web/ is there (CLAUDE.md's docker run), never on GitHub Actions.
+describe.skipIf(!existsSync(INVARIANTS) && process.env.GITHUB_ACTIONS !== "true")("INVARIANTS.md", () => {
   it("cites only checks that exist", () => {
-    expect(cells.length).toBeGreaterThan(20);
-    expect(cells.flatMap(problems)).toEqual([]);
+    const all = cells();
+    expect(all.length).toBeGreaterThan(20);
+    expect(all.flatMap(problems)).toEqual([]);
   });
 
   it("cites only Bombadil properties that the spec exports", () => {
     const spec = read(join(WEB, "bombadil", "spec.ts"));
-    const names = cells.filter((cell) => cell.startsWith("Bombadil")).flatMap((cell) => [...cell.split("(")[0].matchAll(/`(\w+)`/g)]);
+    const names = cells().filter((cell) => cell.startsWith("Bombadil")).flatMap((cell) => [...cell.split("(")[0].matchAll(/`(\w+)`/g)]);
     expect(names.length).toBeGreaterThan(5);
     for (const [, name] of names) expect(spec, name).toMatch(new RegExp(`\\b${name}\\b`));
   });

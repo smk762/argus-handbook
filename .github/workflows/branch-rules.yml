@@ -5,6 +5,7 @@ name: Branch rules
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited] # edited: a PR retargeted to main is checked again
   push:
     branches: [dev, main]
 
