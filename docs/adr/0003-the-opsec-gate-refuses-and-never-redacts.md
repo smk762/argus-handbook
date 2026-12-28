@@ -53,6 +53,9 @@ refused on nine lines in four packages (#6).
 The private denylist is [ADR-0004](0004-require-the-private-denylist-in-github-actions.md). Images are
 [ADR-0005](0005-gate-published-images-and-their-metadata-and-fail-closed.md).
 
+**2026-12-28:** the rules moved to argus-cortex's npm package, `@dragonhound/argus-cortex/opsec` (argus-cortex ADR-0021), which now also refuse
+`/root/…`. `web/scripts/opsec.mjs` runs them and keeps only the reading of images and compressed files.
+
 ## Consequences
 
 - Good: the first refusals were fixed in the packages with placeholders, in five repos, and not in the copies here

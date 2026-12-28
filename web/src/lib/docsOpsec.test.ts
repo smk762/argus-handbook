@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { parseDenylist } from "@dragonhound/argus-cortex/opsec";
 import { describe, expect, it } from "vitest";
 
 import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
 
-import { fileOpsecFindings, gateDenylist, imageOpsecFindings, opsecFindings, parseDenylist } from "./docsOpsec";
+import { fileOpsecFindings, gateDenylist, imageOpsecFindings, opsecFindings } from "./docsOpsec";
 
 describe("opsecFindings", () => {
   it("passes placeholders, loopback and container paths", () => {
@@ -21,7 +22,7 @@ describe("opsecFindings", () => {
     const rules = opsecFindings("10.0.0.5 172.20.1.1 192.168.200.20 100.70.0.1 169.254.1.1 fe80::1 fd12:3456::1", []).map(
       (f) => f.rule,
     );
-    expect(rules).toEqual(["private-ip", "private-ip", "private-ip", "private-ip", "link-local", "private-ip", "link-local"]);
+    expect(rules).toEqual(["private-ip", "private-ip", "private-ip", "private-ip", "link-local", "link-local", "private-ip"]);
   });
 
   // Audit pack-argus-handbook-341e33b7a7: only a digit bounds an address, and every window of a dotted run is tried.
@@ -67,6 +68,11 @@ describe("opsecFindings", () => {
     const text = "UA argus-quarry/0.1 (you@example.com), a@b.example.org, c@host.test, d@x.invalid, e@localhost.localhost";
     expect(opsecFindings(text, [])).toEqual([]);
     expect(opsecFindings("f@notexample.com", []).map((x) => x.rule)).toEqual(["email"]);
+  });
+
+  it("allows user@host syntax, but not a private address after the @", () => {
+    expect(opsecFindings("http://user:pass@host:9000 and --lora NAME@WEIGHT", [])).toEqual([]);
+    expect(opsecFindings("ssh me@192.168.1.20", []).map((f) => f.rule)).toEqual(["private-ip"]);
   });
 
   it("reports a denylist hit without echoing the term", () => {

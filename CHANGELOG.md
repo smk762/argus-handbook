@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The docs gate takes its rules from [argus-cortex's npm package](https://www.npmjs.com/package/@dragonhound/argus-cortex) instead of a copy here (smk762/argus-ci#245). It now also refuses `/root/…`.
+
+### Fixed
+
+- The Trainers page's `docker run` works with current forge: it passes `ARGUS_FORGE_API_TOKEN`, which forge needs for every write, and no longer mounts a Hugging Face cache where forge doesn't look.
+
 ## [0.3.2] - 2026-12-27
 
 ### Fixed

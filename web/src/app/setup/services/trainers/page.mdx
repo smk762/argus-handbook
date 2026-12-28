@@ -18,15 +18,19 @@ The quickest way is forge's training image, which ships kohya sd-scripts at
 
 ```bash
 docker run --rm --init --gpus all --shm-size=8g \
-  -e ARGUS_FORGE_READONLY=0 \
+  -e ARGUS_FORGE_READONLY=0 -e ARGUS_FORGE_API_TOKEN \
   -p 127.0.0.1:8103:8103 -v <export-dir>:/data/out \
-  -v hf-cache:/root/.cache/huggingface \
   ghcr.io/smk762/argus-forge:latest-train
 ```
 
-An armed `POST /run` executes a forged script with no authentication, so treat
-reaching that port as shell access on the host. Keep it on loopback or a
-trusted network.
+Set `ARGUS_FORGE_API_TOKEN` in your shell first: forge refuses every write
+without it. An armed `POST /run` executes a forged script, so treat the token
+as shell access on the host, and keep the port on loopback or a trusted
+network.
+
+The base checkpoint downloads from Hugging Face on first run. To keep it across
+containers, mount a volume at `.cache/huggingface` in the container's `forge`
+user's home. Forge's `docker-compose.yaml` has that mount, commented out.
 
 To run the forged `train.sh` on your own machine instead, clone
 kohya-ss/sd-scripts, install its requirements, and set `SD_SCRIPTS_DIR` to the
