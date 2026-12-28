@@ -1,6 +1,6 @@
 /**
  * The opsec gate for published docs (epic argus-studio#169, Approach 6). The
- * rules live in `scripts/opsec.mjs`, the one source both this module (the
+ * rules are argus-cortex's (`@dragonhound/argus-cortex/opsec`), the one source both this module (the
  * vitest gate over the handbook's own pages and the imported package docs) and
  * `scripts/package-docs.mjs` (which gates every package doc before it writes
  * anything) use. It refuses, never redacts: a docs page that names a private or
@@ -12,23 +12,11 @@
  * name nothing real. The denylist is never committed; CI passes it in through
  * the `DOCS_OPSEC_DENYLIST` secret (comma or newline separated).
  */
-import { fileOpsecFindings as fileFindings, imageOpsecFindings as imageFindings, opsecFindings as findings, parseDenylist as parse } from "../../scripts/opsec.mjs";
+import { parseDenylist, type OpsecFinding } from "@dragonhound/argus-cortex/opsec";
 
-export interface OpsecFinding {
-  rule: "private-ip" | "link-local" | "home-path" | "server-path" | "email" | "denylist";
-  match: string;
-  line: number;
-}
+import { fileOpsecFindings as fileFindings, imageOpsecFindings as imageFindings, opsecFindings as findings } from "../../scripts/opsec.mjs";
 
-/** Parses the denylist secret: comma or newline separated, blanks dropped. */
-export function parseDenylist(raw: string | undefined): string[] {
-  return parse(raw);
-}
-
-/**
- * Every opsec problem in `text`, with its 1-based line. Empty means it may be published. The denylist has no
- * default, so no caller can forget it: pass `gateDenylist()`, or `[]` where none applies.
- */
+/** Every opsec problem in a doc, in the order the rules run. `denylist` is required, so no caller can leave it out. */
 export function opsecFindings(text: string, denylist: string[]): OpsecFinding[] {
   return findings(text, denylist);
 }

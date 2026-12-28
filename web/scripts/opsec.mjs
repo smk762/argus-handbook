@@ -1,72 +1,17 @@
-// The opsec gate for published docs (epic argus-studio#169, Approach 6): the
-// one set of rules. src/lib/docsOpsec.ts re-exports it for the vitest gate over
-// the handbook's own pages, and scripts/package-docs.mjs runs it over every package
-// doc it imports, before it writes anything. imageOpsecFindings runs the same
-// rules over the text an imported image carries (SVG source, EXIF/XMP/comments).
+// What the opsec gate reads in a published file that isn't plain text: an SVG's source, an image's EXIF/XMP/comments,
+// UTF-16, gzip and brotli. The rules are argus-cortex's (@dragonhound/argus-cortex/opsec), run over that text here and
+// over plain docs by src/lib/docsOpsec.ts (the vitest gate over the handbook's own pages) and scripts/package-docs.mjs
+// (every package doc, before it is written).
 //
-// It refuses, never redacts: a docs page that names a private or link-local
-// address, a home-directory or server path, an email address, or a term on the
-// private denylist fails, and the author swaps in a placeholder (`<GPU_HOST>`,
-// `<LAN_HOST>`, `<AGENT_HOST>`) or a container path. For an imported package
-// doc, that fix happens in the package's repo, never in the handbook's copy.
-//
-// Loopback (`localhost`, `127.0.0.1`) and documentation ranges are fine: they
-// name nothing real. The denylist is never committed; CI passes it in through
-// the `DOCS_OPSEC_DENYLIST` secret (comma or newline separated).
+// The gate refuses, never redacts: the author swaps in a placeholder (`<GPU_HOST>`, `<LAN_HOST>`, `<AGENT_HOST>`) or a
+// container path. For an imported package doc, that fix happens in the package's repo, never in the handbook's copy.
 
-/** @typedef {"private-ip" | "link-local" | "home-path" | "server-path" | "email" | "denylist"} OpsecRule */
-/** @typedef {{ rule: OpsecRule, match: string, line: number }} OpsecFinding */
+/** @typedef {import("@dragonhound/argus-cortex/opsec").OpsecFinding} OpsecFinding */
 
 import { isUtf8 } from "node:buffer";
 import { brotliDecompressSync, constants as zlibConstants, gunzipSync, inflateSync } from "node:zlib";
 
-// Only a digit bounds an address, so one glued to a word (`HOST_10.0.0.5`, `ip10.0.0.5`) or ending a sentence counts.
-// The lookahead consumes nothing, so every four-number window of a longer dotted run (`1.10.0.0.5`) is tried.
-const IPV4 = /(?<!\d)(?=((\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}))(?!\d))/g;
-
-/** @returns {OpsecRule | null} */
-function ipv4Rule(a, b) {
-  if (a === 10) return "private-ip";
-  if (a === 172 && b >= 16 && b <= 31) return "private-ip";
-  if (a === 192 && b === 168) return "private-ip";
-  if (a === 100 && b >= 64 && b <= 127) return "private-ip"; // CGNAT / tailnets
-  if (a === 169 && b === 254) return "link-local";
-  return null;
-}
-
-/** @type {{ rule: OpsecRule, re: RegExp }[]} */
-const PATTERNS = [
-  // IPv6 unique-local and link-local, written with at least one more group.
-  { rule: "private-ip", re: /\bf[cd][0-9a-f]{2}:[0-9a-f:]*:[0-9a-f]+\b/gi },
-  { rule: "link-local", re: /\bfe80:[0-9a-f:]*\b/gi },
-  // A real user's home directory. `~/` alone stays allowed: it names no one.
-  // The boundary only excludes path and word characters, so `file:///home/x`,
-  // `$PATH:/home/x`, `a,/srv/x`, `[/mnt/x]` and `<code>/srv/x` are caught, while
-  // a container path that merely contains the word (`/data/mnt/x`) is not.
-  // Windows paths are case-insensitive, and appear with `/`, `\` or an escaped
-  // `\\` (JSON, code samples), so `c:\users\x`, `C:/USERS/x` and `C:\\Users\\x` count.
-  { rule: "home-path", re: /(?<![A-Za-z0-9._-])(\/home\/[A-Za-z0-9._-]+|\/Users\/[A-Za-z0-9._-]+|[A-Za-z]:[\\/]+[Uu][Ss][Ee][Rr][Ss][\\/]+[A-Za-z0-9._-]+)/g },
-  // Host mount points that only exist on one machine. Container paths
-  // (`/data/…`, `/models`, `/app`) are the documented alternative.
-  { rule: "server-path", re: /(?<![A-Za-z0-9._-])(\/(?:mnt|media|srv|volume\d+)\/[A-Za-z0-9._-]+)/g },
-  { rule: "email", re: /\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b/g },
-];
-
-// RFC 2606 / 6761 names: an address here reaches no one, so a docs example
-// (`you@example.org` in a User-Agent) may use one.
-const RESERVED_EMAIL_DOMAIN = /(?:^|\.)(?:example\.(?:com|net|org)|example|test|invalid|localhost)$/i;
-
-/**
- * Parses the denylist secret: comma or newline separated, blanks dropped.
- * @param {string | undefined} raw
- * @returns {string[]}
- */
-export function parseDenylist(raw) {
-  return (raw ?? "")
-    .split(/[,\n]/)
-    .map((t) => t.trim())
-    .filter(Boolean);
-}
+import { opsecFindings as sharedFindings, parseDenylist } from "@dragonhound/argus-cortex/opsec";
 
 /** The denylist from `DOCS_OPSEC_DENYLIST` (a CI secret, never committed). */
 export function denylistFromEnv(env = process.env) {
@@ -74,51 +19,14 @@ export function denylistFromEnv(env = process.env) {
 }
 
 /**
- * Every opsec problem in `text`, with its 1-based line. Empty means it may be
- * published. A denylist hit reports the entry's number, never the term.
- * The denylist is required, never defaulted: a caller that forgets it would
- * pass private terms. Pass `[]` (or `gateDenylist()`'s list) explicitly.
+ * Every opsec problem in a doc's text. `user@host` is allowed: the package docs write `user:pass@host` in URL syntax and
+ * `NAME@WEIGHT` in a CLI's options, and a real host after the `@` is still refused by the address, email and denylist rules.
  * @param {string} text
- * @param {string[]} denylist
+ * @param {string[]} denylist required: `[]` is the way to say there is none
  * @returns {OpsecFinding[]}
  */
-/** A match that contains a denylist term must not repeat it. The term is a secret. */
-function hiddenMatch(match, lowered) {
-  const low = match.toLowerCase();
-  const j = lowered.findIndex((term) => term && low.includes(term));
-  return j === -1 ? match : `<redacted: denylist entry #${j + 1}>`;
-}
-
 export function opsecFindings(text, denylist) {
-  if (!Array.isArray(denylist)) throw new TypeError("opsecFindings needs the denylist: pass [] explicitly when there is none");
-  /** @type {OpsecFinding[]} */
-  const out = [];
-  const lines = text.split("\n");
-  const lowered = denylist.map((t) => t.toLowerCase());
-  lines.forEach((lineText, i) => {
-    const line = i + 1;
-    for (const m of lineText.matchAll(IPV4)) {
-      const octets = m.slice(2, 6).map(Number);
-      if (octets.some((o) => o > 255)) continue;
-      const rule = ipv4Rule(octets[0], octets[1]);
-      if (rule) out.push({ rule, match: hiddenMatch(m[1], lowered), line });
-    }
-    for (const { rule, re } of PATTERNS) {
-      for (const m of lineText.matchAll(re)) {
-        if (rule === "email") {
-          if (!RESERVED_EMAIL_DOMAIN.test(m[1])) out.push({ rule, match: hiddenMatch(m[0], lowered), line });
-          continue;
-        }
-        out.push({ rule, match: hiddenMatch((m[1] ?? m[0]).trim(), lowered), line });
-      }
-    }
-    const low = lineText.toLowerCase();
-    lowered.forEach((term, j) => {
-      // Report the rule, never the term: the denylist is a secret.
-      if (low.includes(term)) out.push({ rule: "denylist", match: `denylist entry #${j + 1}`, line });
-    });
-  });
-  return out;
+  return sharedFindings(text, denylist, { userAtHost: false });
 }
 
 /** Runs of printable text in binary data, one per line, so no rule spans two runs. */

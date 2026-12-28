@@ -13,7 +13,7 @@
 // public/package-docs/<short>/. Never hand-edit either: fix the doc upstream in
 // the package's dev branch and pull again.
 //
-// Every fetched file goes through the opsec gate (scripts/opsec.mjs) before
+// Every fetched file goes through the opsec gate (argus-cortex's npm package) before
 // anything is written. It fails closed: one hit in any package writes nothing,
 // and it is fixed in that package, never redacted here. The write itself is
 // all or nothing too (writeAll): staged, swapped in, rolled back on any error.
@@ -23,6 +23,7 @@ import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+
 
 import { denylistFromEnv, imageOpsecFindings, opsecFindings } from "./opsec.mjs";
 import { ADR_DIR, adrFiles, adrOf, BRANCH, isAdrFile, PACKAGES, releaseOf, repoImages, slugOf, titleOf, versionFrom } from "./package-docs-lib.mjs";
