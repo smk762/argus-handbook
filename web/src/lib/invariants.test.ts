@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const WEB = join(__dirname, "..", "..");
@@ -48,6 +49,20 @@ function problems(cell: string): string[] {
   return found;
 }
 
+/** The names a TypeScript module exports: declarations and `export { a, b as c }` lists. A comment or string exports nothing. */
+function exportedNames(source: string): string[] {
+  const names: string[] = [];
+  for (const node of ts.createSourceFile("spec.ts", source, ts.ScriptTarget.Latest).statements) {
+    if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
+      names.push(...node.exportClause.elements.map((element) => element.name.text));
+    } else if (ts.canHaveModifiers(node) && ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
+      if (ts.isVariableStatement(node)) names.push(...node.declarationList.declarations.flatMap(({ name }) => (ts.isIdentifier(name) ? [name.text] : [])));
+      else if (ts.isFunctionDeclaration(node) && node.name) names.push(node.name.text);
+    }
+  }
+  return names;
+}
+
 const INVARIANTS = join(ROOT, "INVARIANTS.md");
 
 /** The last column of every table row. */
@@ -69,7 +84,22 @@ describe.skipIf(!existsSync(INVARIANTS) && process.env.GITHUB_ACTIONS !== "true"
     const spec = read(join(WEB, "bombadil", "spec.ts"));
     const names = cells().filter((cell) => cell.startsWith("Bombadil")).flatMap((cell) => [...cell.split("(")[0].matchAll(/`(\w+)`/g)]);
     expect(names.length).toBeGreaterThan(5);
-    for (const [, name] of names) expect(spec, name).toMatch(new RegExp(`\\b${name}\\b`));
+    const exported = exportedNames(spec);
+    for (const [, name] of names) expect(exported, name).toContain(name);
+  });
+
+  // Audit pack-argus-handbook-38b8a0c566: a name that is only in a comment, a string or another name is no property.
+  it("counts only what the spec exports as a Bombadil property", () => {
+    const source = [
+      "// export const inComment = always(() => true);",
+      "/* export const inBlock = 1; */",
+      'const text = "export const inString = 1";',
+      "const notExported = 1;",
+      "export const real = 1, second = 2;",
+      "export function action() {}",
+      'export { a, b as renamed } from "x";',
+    ].join("\n");
+    expect(exportedNames(source)).toEqual(["real", "second", "action", "a", "renamed"]);
   });
 
   it("reports a missing file, test name, job and script", () => {
