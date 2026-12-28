@@ -125,6 +125,37 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
     }
   });
 
+  // Audit pack-argus-handbook-07bc5635f7: a release tagged on main's merge moves the version, not dev.
+  it("counts a package as moved when dev moved or a newer release than the recorded one is out", () => {
+    const script = readFileSync(DOCS_DRIFT, "utf8").split("- id: compare")[1].split("run: |\n")[1].split("\n\n      - ")[0].replace(/^ {10}/gm, "");
+    const moved = (version: string, newest: string, head = "aaaa") => {
+      const tmp = mkdtempSync(join(tmpdir(), "handbook-drift-tag-"));
+      try {
+        const stub = (name: string, lines: string[]) => {
+          writeFileSync(join(tmp, name), ["#!/bin/sh", ...lines].join("\n"));
+          chmodSync(join(tmp, name), 0o755);
+        };
+        const tab = "\\t";
+        stub("git", [`case "$*" in *--tags*) printf 'x${tab}refs/tags/${newest}\\nx${tab}refs/tags/v0.0.1\\n' ;; *) printf '${head}${tab}refs/heads/dev\\n' ;; esac`]);
+        stub("jq", ['case "$2" in', "  *keys_unsorted*) echo demo ;;", "  *.repo) echo smk762/demo ;;", "  *.commit) echo aaaa ;;", `  *.version) echo "${version}" ;;`, "esac"]);
+        const out = join(tmp, "output");
+        writeFileSync(out, "");
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, GITHUB_OUTPUT: out };
+        const res = spawnSync("bash", ["-e", "-c", script], { cwd: tmp, env, encoding: "utf8" });
+        expect(res.status, res.stderr).toBe(0);
+        return readFileSync(out, "utf8");
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    };
+    expect(moved("0.29.1.dev4+gabc", "v0.29.1")).toBe("moved=demo\n");
+    expect(moved("0.29.0", "v0.29.1")).toBe("moved=demo\n");
+    for (const [version, newest] of [["0.29.1", "v0.29.1"], ["0.29.2.dev4+gabc", "v0.29.1"], ["0.7.0rc2.dev42+gabc", "v0.7.0rc1"]]) {
+      expect(moved(version, newest), `${version} ${newest}`).toBe("moved=\n");
+    }
+    expect(moved("0.29.1", "v0.29.1", "bbbb")).toBe("moved=demo\n");
+  });
+
   // Audit pack-argus-handbook-b5e966a462: never blindly force-push over human commits on chore/docs-sync.
   it("fetches origin/$BRANCH and guards against overwriting human commits or identical docs", () => {
     const text = readFileSync(DOCS_DRIFT, "utf8");
@@ -154,8 +185,17 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
     expect(text).toContain("- if: steps.compare.outputs.moved == '' || steps.pr.outputs.synced == 'true'\n");
   });
 
-  /** Runs the pr step against stand-ins for git, gh and jq, and returns what it wrote to GITHUB_OUTPUT. */
-  function runPrStep({ changed, sameBranch, author, openPr }: { changed: boolean; sameBranch: boolean; author: string; openPr: string }) {
+  interface PrStep {
+    changed: boolean;
+    sameBranch: boolean;
+    author: string;
+    openPr: string;
+    /** A PR of any state whose head is the sync branch's commit. */
+    anyPr?: string;
+  }
+
+  /** Runs the pr step against stand-ins for git, gh and jq, and returns what it wrote to GITHUB_OUTPUT and the gh commands it ran. */
+  function prStep({ changed, sameBranch, author, openPr, anyPr = openPr }: PrStep) {
     const tmp = mkdtempSync(join(tmpdir(), "handbook-drift-pr-"));
     try {
       const stub = (name: string, lines: string[]) => {
@@ -170,7 +210,7 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
         `  log*) echo "${author}" ;;`,
         "esac",
       ]);
-      stub("gh", [`case "$*" in "pr list"*) echo "${openPr}" ;; esac`]);
+      stub("gh", ['echo "$1 $2" >> gh.log', `case "$*" in "pr list"*"--state all"*) echo "${anyPr}" ;; "pr list"*) echo "${openPr}" ;; esac`]);
       stub("jq", ["echo summary"]);
       const out = join(tmp, "output");
       writeFileSync(out, "");
@@ -183,11 +223,14 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
       const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, BRANCH: "chore/docs-sync", MOVED: "demo", GITHUB_OUTPUT: out };
       const res = spawnSync("bash", ["-e", "-c", script], { cwd: tmp, env, encoding: "utf8" });
       expect(res.status, res.stderr).toBe(0);
-      return readFileSync(out, "utf8");
+      const log = join(tmp, "gh.log");
+      return { output: readFileSync(out, "utf8"), gh: existsSync(log) ? readFileSync(log, "utf8") : "" };
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
   }
+
+  const runPrStep = (options: PrStep) => prStep(options).output;
 
   const BOT = "41898282+github-actions[bot]@users.noreply.github.com";
 
@@ -195,8 +238,18 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
     expect(runPrStep({ changed: true, sameBranch: false, author: "someone@example.com", openPr: "7" })).toBe("");
   });
 
-  it("does not report a sync when the branch holds the docs but no PR is open", () => {
-    expect(runPrStep({ changed: true, sameBranch: true, author: BOT, openPr: "" })).toBe("");
+  it("leaves the branch alone, and reports no sync, when a person closed the PR that held the docs", () => {
+    const { output, gh } = prStep({ changed: true, sameBranch: true, author: BOT, openPr: "", anyPr: "7" });
+    expect(output).toBe("");
+    expect(gh).not.toContain("pr create");
+  });
+
+  // Audit pack-argus-handbook-2d53a266b8: the push went through and `gh pr create` failed.
+  it("opens the PR an earlier run pushed the branch for but never opened", () => {
+    const { output, gh } = prStep({ changed: true, sameBranch: true, author: BOT, openPr: "", anyPr: "" });
+    expect(gh).toContain("pr create");
+    expect(output).toBe("synced=true\n");
+    expect(prStep({ changed: true, sameBranch: true, author: "someone@example.com", openPr: "", anyPr: "" }).gh).not.toContain("pr create");
   });
 
   it("reports a sync when it pushes, when an open PR already holds the docs, and when nothing changed", () => {

@@ -1,7 +1,7 @@
 name: Package docs drift
 
 # Daily: has any package's `dev` branch moved past the commit
-# web/schema/docs.json records for it? (Ported from argus-studio#170.) If so, re-import
+# web/schema/docs.json records for it, or released since? (Ported from argus-studio#170.) If so, re-import
 # every package's docs at its current dev HEAD (`npm run docs:pull`), check them
 # (lint, typecheck, `npm run docs:check`, the vitest suite, which holds the opsec
 # gate, the registry and every in-site link and anchor, then the static export
@@ -60,10 +60,24 @@ jobs:
             if [ "$head" != "$recorded" ]; then
               echo "$short: ${recorded:0:9} -> ${head:0:9}"
               moved="$moved $short"
+              continue
             fi
+            # A release can be tagged on its merge into main and leave dev where it was, so the recorded version has to
+            # build on the newest tag: `X.Y.Z` at it, else the next patch's `.devN` (versionFrom in package-docs-lib.mjs).
+            # If not, pull: versionAt works out whether the tag counts. The sort is versionAt's too.
+            version=$(jq -r ".packages[\"$short\"].version" schema/docs.json)
+            tag=$(git ls-remote --tags --refs --sort=-v:refname "https://github.com/$repo" 'refs/tags/v[0-9]*' | awk 'NR == 1 { sub("refs/tags/v", "", $2); print $2 }')
+            last=${tag##*[!0-9]}
+            case "$version" in
+              "$tag" | "${tag%"$last"}$((10#${last:-0} + 1)).dev"*) ;;
+              *)
+                echo "$short: $version, but the newest release is v$tag"
+                moved="$moved $short"
+                ;;
+            esac
           done
           echo "moved=${moved# }" >> "$GITHUB_OUTPUT"
-          [ -n "$moved" ] || echo "Every package's dev is still at its recorded commit."
+          [ -n "$moved" ] || echo "Every package is still at its recorded commit and release."
 
       - if: steps.compare.outputs.moved != ''
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -119,12 +133,21 @@ jobs:
           if git fetch origin "$BRANCH" 2>/dev/null; then
             remote_sha=$(git rev-parse "origin/$BRANCH")
             if git diff --quiet "origin/$BRANCH" -- schema/docs.json src/content/packages public/package-docs; then
-              echo "origin/$BRANCH already has the same synced docs; leaving it untouched."
               # Without an open PR those docs are not on their way to dev.
-              if [ -n "$(gh pr list --head "$BRANCH" --base dev --state open --json number --jq '.[0].number // empty')" ]; then
+              open=$(gh pr list --head "$BRANCH" --base dev --state open --json number --jq '.[0].number // empty')
+              if [ -n "$open" ]; then
+                echo "origin/$BRANCH already has the same synced docs, in #$open; leaving it untouched."
                 echo "synced=true" >> "$GITHUB_OUTPUT"
+                exit 0
               fi
-              exit 0
+              # A PR closed at this commit was closed by a person. None at all means an earlier run pushed and then
+              # failed to open one: sync again, so this run does.
+              closed=$(gh pr list --head "$BRANCH" --base dev --state all --json number,headRefOid --jq "map(select(.headRefOid == \"$remote_sha\"))[0].number // empty")
+              if [ -n "$closed" ]; then
+                echo "::notice::origin/$BRANCH already has the same synced docs, and their PR (#$closed) was closed; leaving both alone."
+                exit 0
+              fi
+              echo "origin/$BRANCH has the same synced docs but never got a PR; syncing again."
             fi
             last_author=$(git log -1 --format='%ae' "origin/$BRANCH")
             if [ "$last_author" != "$bot_email" ]; then
@@ -188,7 +211,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          HOW: ${{ steps.compare.outputs.moved == '' && 'every package is at its recorded commit' || 'the docs re-imported at each dev HEAD and passed the checks' }}
+          HOW: ${{ steps.compare.outputs.moved == '' && 'every package is at its recorded commit and release' || 'the docs re-imported at each dev HEAD and passed the checks' }}
         run: |
           title="Package docs sync blocked"
           number=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
