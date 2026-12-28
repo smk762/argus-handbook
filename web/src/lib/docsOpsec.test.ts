@@ -361,6 +361,16 @@ describe("imageOpsecFindings", () => {
     }
   });
 
+  // Audit pack-argus-handbook-5e1ac648ac: only image/* was decoded, so any other type hid its text.
+  it("reads a base64 data URI of any type, or none", () => {
+    const secret = Buffer.from("host 10.0.0.5 in /home/alice, acme-internal").toString("base64");
+    const rules = (uri: string) => imageOpsecFindings("a.svg", Buffer.from(`<svg><a href="${uri}"/></svg>`), ["acme-internal"]).map((f) => f.rule);
+    for (const head of ["data:;base64,", "data:text/plain;base64,", "data:text/html;charset=utf-8;base64,", "data:application/json;base64,", "data:text;base64,"]) {
+      expect(rules(`${head}${secret}`), head).toEqual(["private-ip", "home-path", "denylist"]);
+    }
+    expect(rules(`data:text/plain;base64,${Buffer.from("host <GPU_HOST> in /data/models").toString("base64")}`)).toEqual([]);
+  });
+
   it("scans every printable run of a format it cannot parse", () => {
     expect(imageOpsecFindings("a.gif", Buffer.from("GIF89a\0\0comment /srv/host/x\0"), []).map((f) => f.rule)).toEqual(["server-path"]);
   });
