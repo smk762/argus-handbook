@@ -41,9 +41,9 @@ No other option is recorded.
 ## Consequences
 
 - Good: `CLAUDE.md` fell to 6,823 bytes, under the budget (#54).
-- Good: the rules with no check are now listed as such: nothing under `/wiki/`, never papering over an opsec hit,
-  React never writing the theme, no Cloudflare changes from an agent, the branch rules (#54, "Gap rows kept").
-  The `/wiki/` rule has had a check since #105.
+- Good: the rules with no check are now listed as such: never papering over an opsec hit, React never writing the
+  theme, no Cloudflare changes from an agent (#54, "Gap rows kept"). The `/wiki/` rule has had a check since #105.
+  The branch rules have had a check since #111 (`branch-rules.yml`).
 - A row is only as true as its citation. Each was first opened by hand (#54); `invariants.test.ts` now checks that
   every cited test, script, workflow and job exists.
 - The split left one conflict for a person: the Branches text described a production deploy from `dev` after

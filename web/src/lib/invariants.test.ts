@@ -23,17 +23,49 @@ function resolveTestFile(name: string, files = testFiles): string | undefined {
   return matches.length === 1 ? matches[0] : undefined;
 }
 
-/** The file a backticked name refers to, or undefined if the name isn't a file. */
-function cited(name: string): string | "ambiguous" | undefined {
+/** The path a backticked citation names, ignoring trailing arguments, or undefined if it isn't a file. */
+function cited(raw: string): string | "ambiguous" | undefined {
+  const name = raw.trim().split(/\s+/)[0] ?? "";
+  if (!name || name.includes("..")) return undefined;
   if (/\.test\.tsx?$/.test(name)) {
     if (name.includes("/")) return resolveTestFile(name) ?? join(WEB, "src", name);
-    const matches = testFiles.get(name) ?? [];
+    const matches = testFiles.get(basename(name)) ?? [];
     if (matches.length > 1) return "ambiguous";
     return matches[0] ?? join(WEB, "src", name);
   }
-  if (/\.yml$/.test(name)) return join(ROOT, ".github", "workflows", name);
-  if (/^(web\/)?scripts\/\S+\.mjs$/.test(name)) return join(WEB, name.replace(/^web\//, ""));
+  if (/\.ya?ml$/.test(name) && !name.includes("/")) return join(ROOT, ".github", "workflows", name);
+  if (/^(?:web\/)?scripts\/[^/\s]+\.mjs$/.test(name)) return join(WEB, name.replace(/^web\//, ""));
+  if (/^(?:web\/)?vendor\/.+\.mjs$/.test(name)) return join(WEB, name.replace(/^web\//, ""));
+  if (name === "bombadil/spec.ts" || name === "web/bombadil/spec.ts") return join(WEB, "bombadil", "spec.ts");
+  if (/^(?:[\w.-]+\/)*[\w.-]+\.[A-Za-z0-9]+$/.test(name)) {
+    if (name.startsWith("web/")) return join(ROOT, name);
+    const rootPath = join(ROOT, name);
+    if (existsSync(rootPath) || name.includes("/")) return rootPath;
+    const webPath = join(WEB, name);
+    if (existsSync(webPath)) return webPath;
+    if (/\.(?:md|json|mjs|cjs|js|ts|tsx|yml|yaml)$/.test(name)) return rootPath;
+  }
   return undefined;
+}
+
+/** Job ids under a workflow's `jobs:` key, not trigger names or other two-space keys. */
+function workflowJobs(text: string): Set<string> {
+  const block = text.split(/^jobs:\s*$/m)[1] ?? "";
+  return new Set([...block.matchAll(/^ {2}([A-Za-z_][\w-]*):\s*$/gm)].map((match) => match[1]));
+}
+
+/** The names a TypeScript module exports: declarations and `export { a, b as c }` lists. A comment or string exports nothing. */
+function exportedNames(source: string): string[] {
+  const names: string[] = [];
+  for (const node of ts.createSourceFile("spec.ts", source, ts.ScriptTarget.Latest).statements) {
+    if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
+      names.push(...node.exportClause.elements.map((element) => element.name.text));
+    } else if (ts.canHaveModifiers(node) && ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
+      if (ts.isVariableStatement(node)) names.push(...node.declarationList.declarations.flatMap(({ name }) => (ts.isIdentifier(name) ? [name.text] : [])));
+      else if (ts.isFunctionDeclaration(node) && node.name) names.push(node.name.text);
+    }
+  }
+  return names;
 }
 
 /** What is wrong with the checks a table cell cites, as readable lines. */
@@ -41,7 +73,7 @@ function problems(cell: string): string[] {
   const found: string[] = [];
   const scripts = JSON.parse(read(join(WEB, "package.json"))).scripts as Record<string, string>;
   let file: string | undefined;
-  for (const [, code, job, title] of cell.matchAll(/(?<!job )`([^`]+)`|job `([^`]+)`|"([^"]+)"/g)) {
+  for (const [, code, job, title] of cell.matchAll(/(?<!jobs? )`([^`]+)`|jobs? `([^`]+)`|"([^"]+)"/g)) {
     if (code) {
       const run = /^npm (?:run )?([\w:-]+)$/.exec(code)?.[1];
       if (run && !scripts[run]) found.push(`no npm script ${run}`);
@@ -58,26 +90,12 @@ function problems(cell: string): string[] {
       file = path;
       if (!existsSync(path)) found.push(`no file ${code}`);
     } else if (job) {
-      if (!file?.endsWith(".yml") || !existsSync(file) || !read(file).includes(`\n  ${job}:\n`)) found.push(`no job ${job}`);
+      if (!file?.endsWith(".yml") || !existsSync(file) || !workflowJobs(read(file)).has(job)) found.push(`no job ${job}`);
     } else if (title && file && existsSync(file) && !read(file).replaceAll('\\"', '"').includes(title)) {
       found.push(`${basename(file)} has no "${title}"`);
     }
   }
   return found;
-}
-
-/** The names a TypeScript module exports: declarations and `export { a, b as c }` lists. A comment or string exports nothing. */
-function exportedNames(source: string): string[] {
-  const names: string[] = [];
-  for (const node of ts.createSourceFile("spec.ts", source, ts.ScriptTarget.Latest).statements) {
-    if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
-      names.push(...node.exportClause.elements.map((element) => element.name.text));
-    } else if (ts.canHaveModifiers(node) && ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
-      if (ts.isVariableStatement(node)) names.push(...node.declarationList.declarations.flatMap(({ name }) => (ts.isIdentifier(name) ? [name.text] : [])));
-      else if (ts.isFunctionDeclaration(node) && node.name) names.push(node.name.text);
-    }
-  }
-  return names;
 }
 
 const INVARIANTS = join(ROOT, "INVARIANTS.md");
@@ -137,5 +155,27 @@ describe.skipIf(!existsSync(INVARIANTS) && process.env.GITHUB_ACTIONS !== "true"
   it("does not carry a file citation past an unknown backticked name", () => {
     expect(problems('`ci.yml` `Bombadil` "not a title in ci.yml"')).toEqual([]);
     expect(problems("`ci.yml` `Bombadil` job `check`")).toEqual(["no job check"]);
+  });
+
+  it("checks a script cited with arguments, a vendored script, the Bombadil spec and a root file", () => {
+    expect(problems("`scripts/gone.mjs --check`")).toEqual(["no file scripts/gone.mjs --check"]);
+    expect(problems("`vendor/dh/gone.mjs --check`")).toEqual(["no file vendor/dh/gone.mjs --check"]);
+    expect(problems("`web/bombadil/gone.ts`")).toEqual(["no file web/bombadil/gone.ts"]);
+    expect(problems("`no-such-root.md`")).toEqual(["no file no-such-root.md"]);
+    expect(problems("`scripts/package-docs.mjs --check`")).toEqual([]);
+    expect(problems("`vendor/dh/sync-shared.mjs --check`")).toEqual([]);
+    expect(problems("`web/bombadil/spec.ts`")).toEqual([]);
+    expect(problems("`CHANGELOG.md`")).toEqual([]);
+  });
+
+  it("treats jobs as a job citation and does not accept a trigger key as a job", () => {
+    expect(problems("`ci.yml` jobs `no-such-job`")).toEqual(["no job no-such-job"]);
+    expect(problems("`ci.yml` job `push`")).toEqual(["no job push"]);
+    expect(problems("`ci.yml` job `check`")).toEqual([]);
+  });
+
+  it("does not treat a name that the Bombadil spec only mentions as an export", () => {
+    expect(exportedNames("// staysOnTheBuild\nexport const other = 1;\n")).not.toContain("staysOnTheBuild");
+    expect(exportedNames("export {\n  staysOnTheBuild,\n} from './x';\n")).toContain("staysOnTheBuild");
   });
 });

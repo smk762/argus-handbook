@@ -1,7 +1,9 @@
 name: Branch rules
 
-# CLAUDE.md "Branches": a PR into main comes only from dev, and main never holds a commit or a change that dev doesn't.
-# The checks are argus-ci's reusable workflow.
+# CLAUDE.md "Branches": a PR into main comes only from dev. argus-ci's checks compare trees: main's tree must match
+# dev at their merge base, so a release merge commit on main passes and a hotfix on main does not. A push to main
+# itself is otherwise unchecked there, because that commit is the release merge. This repo's "Branches" also requires
+# that push to be a fast-forward, so main stays an ancestor of dev: the job below checks that on every push to main.
 
 on:
   pull_request:
@@ -15,3 +17,25 @@ permissions:
 jobs:
   branch-rules:
     uses: smk762/argus-ci/.github/workflows/branch-rules.yml@0c81df89e7b32c9f5f852e0219a509ff81d7998f # v1.6.0
+
+  main-ancestor:
+    name: main is an ancestor of dev
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Fetch dev and main
+        run: |
+          set -eu
+          git fetch --no-tags origin \
+            +refs/heads/dev:refs/remotes/origin/dev \
+            +refs/heads/main:refs/remotes/origin/main
+      - name: Refuse a main that is not an ancestor of dev
+        run: |
+          set -eu
+          if ! git merge-base --is-ancestor origin/main origin/dev; then
+            echo "::error::main is not an ancestor of dev. CLAUDE.md Branches requires a fast-forward of main to dev."
+            exit 1
+          fi
