@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   bombadil:
-    uses: smk762/argus-ci/.github/workflows/bombadil.yml@9e68932e22d7dcaba7c0536e2385d20e6abcfdc0 # v1.0.0
+    uses: smk762/argus-ci/.github/workflows/bombadil.yml@0c81df89e7b32c9f5f852e0219a509ff81d7998f # v1.6.0
     with:
       working-directory: web
       # Same Node as the other jobs here.

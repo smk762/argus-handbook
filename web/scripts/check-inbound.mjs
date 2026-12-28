@@ -7,8 +7,9 @@
 //   node scripts/check-inbound.mjs [out-dir]   (npm run check:inbound)
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const OUT = join(ROOT, process.argv[2] ?? "out");
 const { links } = JSON.parse(readFileSync(join(ROOT, "schema/inbound.json"), "utf8"));
 
