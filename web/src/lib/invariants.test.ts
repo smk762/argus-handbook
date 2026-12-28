@@ -3,23 +3,36 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const WEB = join(__dirname, "..", "..");
 const ROOT = join(WEB, "..");
 const read = (path: string) => readFileSync(path, "utf8");
 
-const testFiles = new Map(
-  readdirSync(join(WEB, "src"), { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.test\.tsx?$/.test(entry.name))
-    .map((entry) => [entry.name, join(entry.parentPath, entry.name)]),
-);
+const testFiles = new Map<string, string[]>();
+for (const entry of readdirSync(join(WEB, "src"), { recursive: true, withFileTypes: true })) {
+  if (entry.isFile() && /\.test\.tsx?$/.test(entry.name)) {
+    testFiles.set(entry.name, [...(testFiles.get(entry.name) ?? []), join(entry.parentPath, entry.name)]);
+  }
+}
+
+function resolveTestFile(name: string, files = testFiles): string | undefined {
+  if (name.includes("/")) return join(WEB, "src", name);
+  const matches = files.get(basename(name)) ?? [];
+  return matches.length === 1 ? matches[0] : undefined;
+}
 
 /** The path a backticked citation names, ignoring trailing arguments, or undefined if it isn't a file. */
-function cited(raw: string): string | undefined {
+function cited(raw: string): string | "ambiguous" | undefined {
   const name = raw.trim().split(/\s+/)[0] ?? "";
   if (!name || name.includes("..")) return undefined;
-  if (/\.test\.tsx?$/.test(name)) return testFiles.get(basename(name)) ?? join(WEB, "src", name);
+  if (/\.test\.tsx?$/.test(name)) {
+    if (name.includes("/")) return resolveTestFile(name) ?? join(WEB, "src", name);
+    const matches = testFiles.get(basename(name)) ?? [];
+    if (matches.length > 1) return "ambiguous";
+    return matches[0] ?? join(WEB, "src", name);
+  }
   if (/\.ya?ml$/.test(name) && !name.includes("/")) return join(ROOT, ".github", "workflows", name);
   if (/^(?:web\/)?scripts\/[^/\s]+\.mjs$/.test(name)) return join(WEB, name.replace(/^web\//, ""));
   if (/^(?:web\/)?vendor\/.+\.mjs$/.test(name)) return join(WEB, name.replace(/^web\//, ""));
@@ -41,18 +54,15 @@ function workflowJobs(text: string): Set<string> {
   return new Set([...block.matchAll(/^ {2}([A-Za-z_][\w-]*):\s*$/gm)].map((match) => match[1]));
 }
 
-/** Names the Bombadil spec exports, including a re-export list. */
-function exportedNames(spec: string): Set<string> {
-  const names = new Set<string>();
-  for (const match of spec.matchAll(/^export\s+(?:async\s+)?(?:const|function|class|let|var)\s+(\w+)/gm)) names.add(match[1]);
-  for (const match of spec.matchAll(/^export\s*\{([^}]+)\}/gm)) {
-    for (const part of match[1].split(",")) {
-      const name = part
-        .trim()
-        .split(/\s+as\s+/)
-        .pop()
-        ?.trim();
-      if (name) names.add(name);
+/** The names a TypeScript module exports: declarations and `export { a, b as c }` lists. A comment or string exports nothing. */
+function exportedNames(source: string): string[] {
+  const names: string[] = [];
+  for (const node of ts.createSourceFile("spec.ts", source, ts.ScriptTarget.Latest).statements) {
+    if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
+      names.push(...node.exportClause.elements.map((element) => element.name.text));
+    } else if (ts.canHaveModifiers(node) && ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)) {
+      if (ts.isVariableStatement(node)) names.push(...node.declarationList.declarations.flatMap(({ name }) => (ts.isIdentifier(name) ? [name.text] : [])));
+      else if (ts.isFunctionDeclaration(node) && node.name) names.push(node.name.text);
     }
   }
   return names;
@@ -69,6 +79,11 @@ function problems(cell: string): string[] {
       if (run && !scripts[run]) found.push(`no npm script ${run}`);
       const path = cited(code);
       if (!path) {
+        file = undefined;
+        continue;
+      }
+      if (path === "ambiguous") {
+        found.push(`ambiguous test file ${code}`);
         file = undefined;
         continue;
       }
@@ -102,10 +117,32 @@ describe.skipIf(!existsSync(INVARIANTS) && process.env.GITHUB_ACTIONS !== "true"
 
   it("cites only Bombadil properties that the spec exports", () => {
     const spec = read(join(WEB, "bombadil", "spec.ts"));
-    const exported = exportedNames(spec);
     const names = cells().filter((cell) => cell.startsWith("Bombadil")).flatMap((cell) => [...cell.split("(")[0].matchAll(/`(\w+)`/g)]);
     expect(names.length).toBeGreaterThan(5);
-    for (const [, name] of names) expect(exported.has(name), name).toBe(true);
+    const exported = exportedNames(spec);
+    for (const [, name] of names) expect(exported, name).toContain(name);
+  });
+
+  // Audit pack-argus-handbook-38b8a0c566: a name that is only in a comment, a string or another name is no property.
+  it("counts only what the spec exports as a Bombadil property", () => {
+    const source = [
+      "// export const inComment = always(() => true);",
+      "/* export const inBlock = 1; */",
+      'const text = "export const inString = 1";',
+      "const notExported = 1;",
+      "export const real = 1, second = 2;",
+      "export function action() {}",
+      'export { a, b as renamed } from "x";',
+    ].join("\n");
+    expect(exportedNames(source)).toEqual(["real", "second", "action", "a", "renamed"]);
+  });
+
+  it("does not resolve an ambiguous test basename", () => {
+    const files = new Map([
+      ["shared.test.ts", [join(WEB, "src", "one", "shared.test.ts"), join(WEB, "src", "two", "shared.test.ts")]],
+    ]);
+    expect(resolveTestFile("shared.test.ts", files)).toBeUndefined();
+    expect(resolveTestFile("one/shared.test.ts", files)).toBe(join(WEB, "src", "one", "shared.test.ts"));
   });
 
   it("reports a missing file, test name, job and script", () => {
@@ -138,7 +175,7 @@ describe.skipIf(!existsSync(INVARIANTS) && process.env.GITHUB_ACTIONS !== "true"
   });
 
   it("does not treat a name that the Bombadil spec only mentions as an export", () => {
-    expect(exportedNames("// staysOnTheBuild\nexport const other = 1;\n").has("staysOnTheBuild")).toBe(false);
-    expect(exportedNames("export {\n  staysOnTheBuild,\n} from './x';\n").has("staysOnTheBuild")).toBe(true);
+    expect(exportedNames("// staysOnTheBuild\nexport const other = 1;\n")).not.toContain("staysOnTheBuild");
+    expect(exportedNames("export {\n  staysOnTheBuild,\n} from './x';\n")).toContain("staysOnTheBuild");
   });
 });

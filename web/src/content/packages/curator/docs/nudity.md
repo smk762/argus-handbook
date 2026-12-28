@@ -76,7 +76,7 @@ reviewed by hand:
 |---|---|---|
 | Median exposed score | 0.43 | 0.54 |
 | Dropped at 0.5 | 133 | 153 |
-| Right on the 38 disagreements | 9 | 30 |
+| Right on the 38 disagreements | 8 | 30 |
 
 - 640m was right on all 29 images only it dropped: 320n had missed them.
 - Of the 9 only 320n dropped, 8 were exposed. 640m scored them 0.27–0.49 (or 0,
@@ -139,8 +139,8 @@ and recorded on `nsfw`, with the raw EraX result on `erax` and
 `erax_filled: true`. An image NudeNet already scored as exposed is left
 alone. A `nipple` inside a box NudeNet called `MALE_BREAST_EXPOSED` is not
 mapped (a bare male chest is fine); one NudeNet did not box still counts.
-When NudeNet's check failed, the filled image also gets `nudenet_failed:
-true` and the NudeNet filters exclude it as `nsfw-unchecked` unless the EraX
+An image whose NudeNet check failed has `nudenet_failed: true`, filled or not,
+and the NudeNet filters exclude it as `nsfw-unchecked` unless the EraX
 hits reach a threshold (EraX has no buttocks class). EraX runs beside
 NudeNet on every image that passed the hard filters, and each nsfw row is
 streamed as soon as it is decided: at once when NudeNet scored it exposed, otherwise when EraX has

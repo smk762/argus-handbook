@@ -57,8 +57,11 @@ The records below were backfilled from `CLAUDE.md`, `DESIGN.md` and merged PRs (
 | [0029](0029-the-agent-reads-its-token-from-a-file.md) | The agent reads its token from a file, never its container environment | accepted | 2026-12-22 |
 | [0030](0030-a-policy-window-never-raises-a-lease-above-its-class-ceiling.md) | A policy window sets a lease's class, never above the ceiling its manifest or `unregistered_priority_ceiling` gives | accepted | 2026-12-22 |
 | [0031](0031-put-a-vllm-or-sglang-to-sleep-only-where-asked-and-wake-it-for-a-lease.md) | A vLLM or SGLang is put to sleep only with `evict_by: sleep`, and woken before a lease on it is reported granted | accepted | 2026-12-22 |
-| [0032](0032-a-benchmark-is-a-caller-that-takes-a-lease.md) | A benchmark is a caller that takes a lease, and the broker hosts one only when asked | accepted | 2026-12-25 |
+| [0032](0032-a-benchmark-is-a-caller-that-takes-a-lease.md) | A benchmark is a caller that takes a lease, and the broker hosts one only when asked (amended by [0035](0035-a-benchmark-may-name-a-context-length-but-never-reloads-a-model.md)) | accepted | 2026-12-25 |
 | [0033](0033-rename-to-vramstoker-and-keep-reading-the-old-names.md) | The project is vramstoker; the names it had as argus-iris are still read | accepted | 2026-12-25 |
 | [0034](0034-deploy-by-hand-and-keep-octopus-optional.md) | Deploy with the scripts in `scripts/deploy/`, run by hand; Octopus is an optional layer on top | accepted | 2026-12-26 |
+| [0035](0035-a-benchmark-may-name-a-context-length-but-never-reloads-a-model.md) | A benchmark may name a context length, but never reloads a loaded model | accepted | 2026-12-27 |
+| [0036](0036-send-no-token-over-plain-http-outside-a-private-network.md) | No token goes over plain http outside a private network, unless its host is in `ARGUS_PLAIN_HTTP_KEY_HOSTS` | accepted | 2026-12-28 |
+| [0037](0037-grant-every-card-of-a-multi-gpu-lease-at-once-or-none.md) | A lease may cover several cards of one machine, granted all at once or not at all; a free card is held back for it only for a limited time | proposed | 2026-12-28 |
 
 `0000-template.md` is cortex's template, not a decision; its link to ADR-0001 points at cortex's record.

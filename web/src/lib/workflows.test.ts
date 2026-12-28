@@ -125,6 +125,37 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
     }
   });
 
+  // Audit pack-argus-handbook-07bc5635f7: a release tagged on main's merge moves the version, not dev.
+  it("counts a package as moved when dev moved or a newer release than the recorded one is out", () => {
+    const script = readFileSync(DOCS_DRIFT, "utf8").split("- id: compare")[1].split("run: |\n")[1].split("\n\n      - ")[0].replace(/^ {10}/gm, "");
+    const moved = (version: string, newest: string, head = "aaaa") => {
+      const tmp = mkdtempSync(join(tmpdir(), "handbook-drift-tag-"));
+      try {
+        const stub = (name: string, lines: string[]) => {
+          writeFileSync(join(tmp, name), ["#!/bin/sh", ...lines].join("\n"));
+          chmodSync(join(tmp, name), 0o755);
+        };
+        const tab = "\\t";
+        stub("git", [`case "$*" in *--tags*) printf 'x${tab}refs/tags/${newest}\\nx${tab}refs/tags/v0.0.1\\n' ;; *) printf '${head}${tab}refs/heads/dev\\n' ;; esac`]);
+        stub("jq", ['case "$2" in', "  *keys_unsorted*) echo demo ;;", "  *.repo) echo smk762/demo ;;", "  *.commit) echo aaaa ;;", `  *.version) echo "${version}" ;;`, "esac"]);
+        const out = join(tmp, "output");
+        writeFileSync(out, "");
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, GITHUB_OUTPUT: out };
+        const res = spawnSync("bash", ["-e", "-c", script], { cwd: tmp, env, encoding: "utf8" });
+        expect(res.status, res.stderr).toBe(0);
+        return readFileSync(out, "utf8");
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    };
+    expect(moved("0.29.1.dev4+gabc", "v0.29.1")).toBe("moved=demo\n");
+    expect(moved("0.29.0", "v0.29.1")).toBe("moved=demo\n");
+    for (const [version, newest] of [["0.29.1", "v0.29.1"], ["0.29.2.dev4+gabc", "v0.29.1"], ["0.7.0rc2.dev42+gabc", "v0.7.0rc1"]]) {
+      expect(moved(version, newest), `${version} ${newest}`).toBe("moved=\n");
+    }
+    expect(moved("0.29.1", "v0.29.1", "bbbb")).toBe("moved=demo\n");
+  });
+
   // Audit pack-argus-handbook-b5e966a462: never blindly force-push over human commits on chore/docs-sync.
   it("fetches origin/$BRANCH and guards against overwriting human commits or identical docs", () => {
     const text = readFileSync(DOCS_DRIFT, "utf8");
@@ -213,10 +244,12 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
     expect(gh).not.toContain("pr create");
   });
 
+  // Audit pack-argus-handbook-2d53a266b8: the push went through and `gh pr create` failed.
   it("opens the PR an earlier run pushed the branch for but never opened", () => {
     const { output, gh } = prStep({ changed: true, sameBranch: true, author: BOT, openPr: "", anyPr: "" });
     expect(gh).toContain("pr create");
     expect(output).toBe("synced=true\n");
+    expect(prStep({ changed: true, sameBranch: true, author: "someone@example.com", openPr: "", anyPr: "" }).gh).not.toContain("pr create");
   });
 
   it("reports a sync when it pushes, when an open PR already holds the docs, and when nothing changed", () => {
@@ -234,11 +267,46 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
     expect(text).toContain("actions/workflows/ci.yml/runs");
   });
 
+  // Audit packs argus-handbook-ac45a18fc1 and -4374438de2: a manual run can publish too, production included.
+  it("checks for a successful CI run on every event but workflow_run, and refuses a commit without one", () => {
+    const step = readFileSync(DEPLOY, "utf8").split("- id: verify-ci\n")[1].split("\n\n      ")[0];
+    expect(/^ *if: (.*)$/m.exec(step)![1]).toBe("steps.plan.outputs.go == 'true' && github.event_name != 'workflow_run'");
+    const script = step.split("run: |\n")[1].replace(/^ {10}/gm, "");
+    const tmp = mkdtempSync(join(tmpdir(), "handbook-deploy-ci-"));
+    try {
+      const run = (passed: number) => {
+        writeFileSync(join(tmp, "gh"), `#!/bin/sh\necho ${passed}\n`);
+        chmodSync(join(tmp, "gh"), 0o755);
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, REPO: "o/r", HEAD_SHA: "abc", REF_NAME: "dev" };
+        return spawnSync("bash", ["-e", "-c", script], { env, encoding: "utf8" }).status;
+      };
+      expect(run(0)).toBe(1);
+      expect(run(1)).toBe(0);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   // Audit pack-argus-handbook-c289c01776: never cancel an in-flight Pages deploy, and key concurrency by target.
   it("sets cancel-in-progress to false and does not key concurrency solely on github.ref", () => {
     const text = readFileSync(DEPLOY, "utf8");
     expect(text).toContain("cancel-in-progress: false");
     expect(text).not.toContain("group: pages-${{ github.ref }}\n");
+  });
+
+  // Audit pack-argus-handbook-3888a43045: a manual run on a release tag deploys production too, so it has to wait its turn.
+  it("puts every run on a v* tag in the production group, however it was started", () => {
+    const group = /^ *group: pages-\$\{\{ (.*) \}\}$/m.exec(readFileSync(DEPLOY, "utf8"))![1];
+    // The expression's operators mean the same in JavaScript.
+    const groupOf = (event_name: string, ref: string, head_branch?: string) =>
+      new Function("github", "startsWith", `return ${group}`)(
+        { event_name, ref, ref_name: ref.replace(/^refs\/(tags|heads)\//, ""), event: { workflow_run: { head_branch } } },
+        (text: string, prefix: string) => text.startsWith(prefix),
+      );
+    expect(groupOf("push", "refs/tags/v1.2.0")).toBe("prod");
+    expect(groupOf("workflow_dispatch", "refs/tags/v1.2.0")).toBe("prod");
+    expect(groupOf("workflow_dispatch", "refs/heads/dev")).toBe("dev");
+    expect(groupOf("workflow_run", "refs/heads/dev", "dev")).toBe("dev");
   });
 
   // Audit pack-argus-handbook-95736c11c9: a late CI run for an older dev commit must not replace a newer one on staging.

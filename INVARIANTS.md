@@ -53,6 +53,7 @@ while the PR job is `continue-on-error`, a violation is in its summary, not a re
 | A row here citing a test file, test name, script, workflow, job or Bombadil property that does not exist | `invariants.test.ts` "cites only checks that exist", "cites only Bombadil properties that the spec exports" |
 | A pull request into `main` from any branch but `dev`, or `main` or a branch holding a commit or change that breaks "main follows dev" | `branch-rules.yml` (argus-ci's branch-rules) |
 | A push to `main` that is not a fast-forward of `dev` | `branch-rules.yml` job `main-ancestor` |
+| A deploy, from a tag or by hand, of a commit without a successful CI run | `workflows.test.ts` "checks for a successful CI run on every event but workflow_run" |
 | A staging deploy of a `dev` commit that is no longer the tip of `dev` | `workflows.test.ts` "skips a workflow_run deploy whose commit is no longer the tip of dev", "checks that a workflow_run commit is the tip of dev before the deploy job takes the concurrency slot" |
 | The docs drift job closing its blocked issue without having synced | `workflows.test.ts` "closes the blocked issue only when the pr step says it synced", "does not report a sync when it skips the push to keep a person's commit" |
 | The docs drift job leaving synced docs on the sync branch with no open pull request | `workflows.test.ts` "opens the PR an earlier run pushed the branch for but never opened" |

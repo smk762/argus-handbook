@@ -3,14 +3,14 @@
 vramstoker has two parts. The **broker** serves the dashboard and needs no GPU. An **agent** runs on each machine with an
 NVIDIA GPU. One machine can run both.
 
-**What has been tested:** the broker and agent on Ubuntu, in Docker and natively. Everything else below follows from
-what each part needs and is marked **untested**. If you try one,
+**What has been tested:** the broker and agent on Ubuntu, in Docker and natively, and the agent in Docker on Debian and
+Fedora. Everything else below follows from what each part needs and is marked **untested**. If you try one,
 [tell us how it went](https://github.com/smk762/vramstoker/issues/new/choose).
 
 | Your machine | Runs | Status |
 |---|---|---|
-| [Ubuntu, Debian](#ubuntu-and-debian) | broker and agent | Ubuntu tested; Debian untested |
-| [Fedora](#fedora) | broker and agent | untested |
+| [Ubuntu, Debian](#ubuntu-and-debian) | broker and agent | Ubuntu tested; Debian: agent tested, broker untested |
+| [Fedora](#fedora) | broker and agent | agent tested, broker untested |
 | [Arch](#arch) | broker and agent | untested |
 | [Windows](#windows) | broker and agent | untested |
 | [macOS, Raspberry Pi](#macos-and-raspberry-pi-broker-only) | broker only | untested on the hardware |
@@ -218,15 +218,22 @@ sudo nvidia-ctk runtime configure --runtime=docker
 sudo systemctl restart docker
 ```
 
+On Debian, the agent (0.5.0) has run for days on Debian 13 with Docker 29.5 and driver 610. The broker and the install
+script are untested there.
+
 ### Fedora
 
-*Untested.* Install the driver from [RPM Fusion](https://rpmfusion.org/Howto/NVIDIA), then Docker Engine and the
+*The agent is tested, the broker and the install script are not.* The agent (0.5.0) has run for days on Fedora 44 Server
+with Docker 29.10, driver 580 and SELinux enforcing.
+
+Install the driver from [RPM Fusion](https://rpmfusion.org/Howto/NVIDIA), then Docker Engine and the
 Container Toolkit, and register the runtime as for Ubuntu.
 
 - Fedora ships Podman, which vramstoker has not been tested with: see
   [Docker, Podman and processes outside containers](compatibility.md#docker-podman-and-processes-outside-containers).
-- SELinux may block the containers from reading `vramstoker.yaml` and `policy.yaml`, or the agent from reaching the Docker
-  socket. `sudo ausearch -m avc -ts recent` shows what was refused.
+- SELinux did not get in the agent's way: Docker turns SELinux labels off for a container that shares the host's process
+  IDs, as the agent does. It may still block the broker from reading `vramstoker.yaml` and `policy.yaml`.
+  `sudo ausearch -m avc -ts recent` shows what was refused.
 
 ### Arch
 

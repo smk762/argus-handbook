@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const HALF_WIDTH = 136;
@@ -23,6 +23,21 @@ export function Tooltip({ text, children, className = "" }: { text: string; chil
   const id = useId();
   const [pos, setPos] = useState<{ x: number; y: number; below: boolean; host: Element } | null>(null);
 
+  // On the document, not the wrapper: a tooltip opened by hover has no focus inside it to send the key through.
+  const open = pos !== null;
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      // Cancelling the keydown stops a surrounding modal <dialog> treating
+      // the same press as its close request.
+      event.preventDefault();
+      setPos(null);
+    };
+    document.addEventListener("keydown", dismiss, { capture: true });
+    return () => document.removeEventListener("keydown", dismiss, { capture: true });
+  }, [open]);
+
   function show() {
     const rect = ref.current?.getBoundingClientRect();
     if (!rect) return;
@@ -40,13 +55,6 @@ export function Tooltip({ text, children, className = "" }: { text: string; chil
       onMouseLeave={() => setPos(null)}
       onFocus={show}
       onBlur={() => setPos(null)}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !pos) return;
-        // Cancelling the keydown stops a surrounding modal <dialog> treating
-        // the same press as its close request.
-        event.preventDefault();
-        setPos(null);
-      }}
     >
       {children}
       {pos
