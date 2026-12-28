@@ -154,8 +154,17 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
     expect(text).toContain("- if: steps.compare.outputs.moved == '' || steps.pr.outputs.synced == 'true'\n");
   });
 
-  /** Runs the pr step against stand-ins for git, gh and jq, and returns what it wrote to GITHUB_OUTPUT. */
-  function runPrStep({ changed, sameBranch, author, openPr }: { changed: boolean; sameBranch: boolean; author: string; openPr: string }) {
+  interface PrStep {
+    changed: boolean;
+    sameBranch: boolean;
+    author: string;
+    openPr: string;
+    /** A PR of any state whose head is the sync branch's commit. */
+    anyPr?: string;
+  }
+
+  /** Runs the pr step against stand-ins for git, gh and jq, and returns what it wrote to GITHUB_OUTPUT and the gh commands it ran. */
+  function prStep({ changed, sameBranch, author, openPr, anyPr = openPr }: PrStep) {
     const tmp = mkdtempSync(join(tmpdir(), "handbook-drift-pr-"));
     try {
       const stub = (name: string, lines: string[]) => {
@@ -170,7 +179,7 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
         `  log*) echo "${author}" ;;`,
         "esac",
       ]);
-      stub("gh", [`case "$*" in "pr list"*) echo "${openPr}" ;; esac`]);
+      stub("gh", ['echo "$1 $2" >> gh.log', `case "$*" in "pr list"*"--state all"*) echo "${anyPr}" ;; "pr list"*) echo "${openPr}" ;; esac`]);
       stub("jq", ["echo summary"]);
       const out = join(tmp, "output");
       writeFileSync(out, "");
@@ -183,11 +192,14 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
       const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, BRANCH: "chore/docs-sync", MOVED: "demo", GITHUB_OUTPUT: out };
       const res = spawnSync("bash", ["-e", "-c", script], { cwd: tmp, env, encoding: "utf8" });
       expect(res.status, res.stderr).toBe(0);
-      return readFileSync(out, "utf8");
+      const log = join(tmp, "gh.log");
+      return { output: readFileSync(out, "utf8"), gh: existsSync(log) ? readFileSync(log, "utf8") : "" };
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
   }
+
+  const runPrStep = (options: PrStep) => prStep(options).output;
 
   const BOT = "41898282+github-actions[bot]@users.noreply.github.com";
 
@@ -195,8 +207,16 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
     expect(runPrStep({ changed: true, sameBranch: false, author: "someone@example.com", openPr: "7" })).toBe("");
   });
 
-  it("does not report a sync when the branch holds the docs but no PR is open", () => {
-    expect(runPrStep({ changed: true, sameBranch: true, author: BOT, openPr: "" })).toBe("");
+  it("leaves the branch alone, and reports no sync, when a person closed the PR that held the docs", () => {
+    const { output, gh } = prStep({ changed: true, sameBranch: true, author: BOT, openPr: "", anyPr: "7" });
+    expect(output).toBe("");
+    expect(gh).not.toContain("pr create");
+  });
+
+  it("opens the PR an earlier run pushed the branch for but never opened", () => {
+    const { output, gh } = prStep({ changed: true, sameBranch: true, author: BOT, openPr: "", anyPr: "" });
+    expect(gh).toContain("pr create");
+    expect(output).toBe("synced=true\n");
   });
 
   it("reports a sync when it pushes, when an open PR already holds the docs, and when nothing changed", () => {
@@ -224,7 +244,8 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
   // Audit pack-argus-handbook-95736c11c9: a late CI run for an older dev commit must not replace a newer one on staging.
   it("skips a workflow_run deploy whose commit is no longer the tip of dev", () => {
     const text = readFileSync(DEPLOY, "utf8");
-    const script = text.split("- id: tip\n")[1].split("run: |\n")[1].split("\n\n      - ")[0].replace(/^ {10}/gm, "");
+    const deployJob = text.split("\n  deploy:\n")[1];
+    const script = deployJob.split("- id: tip\n")[1].split("run: |\n")[1].split("\n\n      - ")[0].replace(/^ {10}/gm, "");
     const run = (head: string) => {
       const tmp = mkdtempSync(join(tmpdir(), "handbook-deploy-tip-"));
       try {
@@ -243,9 +264,47 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
     expect(run("older")).toBe("stale=true\n");
     expect(run("newest")).toBe("");
     // Every step after the check is skipped for a stale commit.
-    const after = text.split("- id: tip\n")[1].split("\n\n      - ").slice(1);
+    const after = deployJob.split("- id: tip\n")[1].split("\n\n      - ").slice(1);
     expect(after.length).toBeGreaterThan(3);
     for (const step of after) expect(step).toContain("steps.tip.outputs.stale != 'true'");
+  });
+
+  it("checks that a workflow_run commit is the tip of dev before the deploy job takes the concurrency slot", () => {
+    const text = readFileSync(DEPLOY, "utf8");
+    const jobs = text.split("\njobs:\n")[1];
+    const tipJob = jobs.split("\n  tip:\n")[1].split("\n  deploy:\n")[0];
+    const deployJob = jobs.split("\n  deploy:\n")[1];
+    expect(tipJob).not.toContain("concurrency:");
+    expect(tipJob).toContain("commits/dev");
+    expect(deployJob).toContain("needs: [tip]");
+    expect(deployJob).toContain("needs.tip.outputs.current == 'true'");
+    const script = tipJob.split("run: |\n")[1].replace(/^ {10}/gm, "");
+    const run = (head: string) => {
+      const tmp = mkdtempSync(join(tmpdir(), "handbook-deploy-gate-"));
+      try {
+        writeFileSync(join(tmp, "gh"), "#!/bin/sh\necho newest\n");
+        chmodSync(join(tmp, "gh"), 0o755);
+        const out = join(tmp, "output");
+        writeFileSync(out, "");
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, REPO: "o/r", HEAD_SHA: head, GITHUB_OUTPUT: out };
+        const res = spawnSync("bash", ["-e", "-c", script], { env, encoding: "utf8" });
+        expect(res.status, res.stderr).toBe(0);
+        return readFileSync(out, "utf8");
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    };
+    expect(run("older")).toBe("current=false\n");
+    expect(run("newest")).toBe("current=true\n");
+  });
+});
+
+describe.skipIf(!existsSync(join(WORKFLOWS, "branch-rules.yml")) && process.env.GITHUB_ACTIONS !== "true")("branch-rules.yml", () => {
+  it("refuses a push to main that is not an ancestor of dev", () => {
+    const text = readFileSync(join(WORKFLOWS, "branch-rules.yml"), "utf8");
+    expect(text).toContain("main-ancestor:");
+    expect(text).toContain("git merge-base --is-ancestor origin/main origin/dev");
+    expect(text).toContain("github.event_name == 'push' && github.ref == 'refs/heads/main'");
   });
 });
 

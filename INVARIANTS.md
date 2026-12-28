@@ -48,10 +48,13 @@ while the PR job is `continue-on-error`, a violation is in its summary, not a re
 | A release tag whose GitHub Release has empty notes, another version's or the unreleased entries; or `release.yml` able to write outside its `github-release` job | `releaseNotes.test.ts` "release notes from CHANGELOG.md"; `release.yml` job `verify` (the tag matches `web/package.json`) |
 | `web/package.json` and the two root `version` fields of `web/package-lock.json` disagreeing | `version.test.ts` "has one version in package.json and both root fields of package-lock.json" |
 | The nightly Bombadil run building or checking something other than `ci.yml`'s, a Bombadil version that is not the devDependency's, or two Node versions across the workflows | `workflows.test.ts` "inputs shared between workflows" |
+| A nightly Bombadil run length that would outlast the job timeout | `workflows.test.ts` "offers only nightly run lengths that fit inside the job's timeout" |
 | A docs sync PR opened without the build and the inbound link check having passed | `workflows.test.ts` "builds the site and checks other repos' links before it opens the PR" |
 | A row here citing a test file, test name, script, workflow, job or Bombadil property that does not exist | `invariants.test.ts` "cites only checks that exist", "cites only Bombadil properties that the spec exports" |
 | A pull request into `main` from any branch but `dev`, or `main` or a branch holding a commit or change that breaks "main follows dev" | `branch-rules.yml` (argus-ci's branch-rules) |
-| A staging deploy of a `dev` commit that is no longer the tip of `dev` | `workflows.test.ts` "skips a workflow_run deploy whose commit is no longer the tip of dev" |
+| A push to `main` that is not a fast-forward of `dev` | `branch-rules.yml` job `main-ancestor` |
+| A staging deploy of a `dev` commit that is no longer the tip of `dev` | `workflows.test.ts` "skips a workflow_run deploy whose commit is no longer the tip of dev", "checks that a workflow_run commit is the tip of dev before the deploy job takes the concurrency slot" |
 | The docs drift job closing its blocked issue without having synced | `workflows.test.ts` "closes the blocked issue only when the pr step says it synced", "does not report a sync when it skips the push to keep a person's commit" |
+| The docs drift job leaving synced docs on the sync branch with no open pull request | `workflows.test.ts` "opens the PR an earlier run pushed the branch for but never opened" |
 | A dependency with an audited CVE resolved below its patched release | `lockfileDeps.test.ts` "resolves no %s below its patched release" |
 | CLAUDE.md without the argus-suite block, or this repo's row missing from argus-cortex's SUITE.md | `suite.yml` (argus-ci's suite-check) |
