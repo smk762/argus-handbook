@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 20
     # On the job, keyed by deploy target; never cancel an in-flight Pages upload.
     concurrency:
-      group: pages-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'prod' || github.event.workflow_run.head_branch || github.ref_name }}
+      group: pages-${{ startsWith(github.ref, 'refs/tags/v') && 'prod' || github.event.workflow_run.head_branch || github.ref_name }}
       cancel-in-progress: false
     defaults:
       run:

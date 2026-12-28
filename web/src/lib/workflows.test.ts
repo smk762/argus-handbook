@@ -241,6 +241,21 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
     expect(text).not.toContain("group: pages-${{ github.ref }}\n");
   });
 
+  // Audit pack-argus-handbook-3888a43045: a manual run on a release tag deploys production too, so it has to wait its turn.
+  it("puts every run on a v* tag in the production group, however it was started", () => {
+    const group = /^ *group: pages-\$\{\{ (.*) \}\}$/m.exec(readFileSync(DEPLOY, "utf8"))![1];
+    // The expression's operators mean the same in JavaScript.
+    const groupOf = (event_name: string, ref: string, head_branch?: string) =>
+      new Function("github", "startsWith", `return ${group}`)(
+        { event_name, ref, ref_name: ref.replace(/^refs\/(tags|heads)\//, ""), event: { workflow_run: { head_branch } } },
+        (text: string, prefix: string) => text.startsWith(prefix),
+      );
+    expect(groupOf("push", "refs/tags/v1.2.0")).toBe("prod");
+    expect(groupOf("workflow_dispatch", "refs/tags/v1.2.0")).toBe("prod");
+    expect(groupOf("workflow_dispatch", "refs/heads/dev")).toBe("dev");
+    expect(groupOf("workflow_run", "refs/heads/dev", "dev")).toBe("dev");
+  });
+
   // Audit pack-argus-handbook-95736c11c9: a late CI run for an older dev commit must not replace a newer one on staging.
   it("skips a workflow_run deploy whose commit is no longer the tip of dev", () => {
     const text = readFileSync(DEPLOY, "utf8");
