@@ -572,4 +572,21 @@ describe("repoImages", () => {
     const md = "```js\nconst x = 1;\n```\nUse `foo` before ![ok](docs/ok.png).";
     expect(repoImages(pkg, "README.md", md)).toEqual(["docs/ok.png"]);
   });
+
+  // Audit pack-argus-handbook-15a3c2dee6: the renderer shows each of these, so the import has to fetch each.
+  it("finds an image however it is written", () => {
+    for (const md of [
+      "![x](docs/a.png 'single')",
+      "![x](docs/a.png (parens))",
+      "![an [inner] alt](docs/a.png)",
+      "![x](<docs/a.png>)",
+      "![x][fig]\n\n[fig]: docs/a.png",
+      "![fig][]\n\n[fig]: docs/a.png 'title'",
+      "![fig]\n\n[fig]: docs/a.png\n[fig]: docs/unused.png",
+      "| a |\n|---|\n| ![x](docs/a.png) |",
+    ]) {
+      expect(repoImages(pkg, "README.md", md), md).toEqual(["docs/a.png"]);
+    }
+    expect(repoImages(pkg, "README.md", "[a link][fig]\n\n[fig]: docs/a.png")).toEqual([]);
+  });
 });
