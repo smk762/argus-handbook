@@ -214,6 +214,26 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
     expect(text).toContain("actions/workflows/ci.yml/runs");
   });
 
+  // Audit packs argus-handbook-ac45a18fc1 and -4374438de2: a manual run can publish too, production included.
+  it("checks for a successful CI run on every event but workflow_run, and refuses a commit without one", () => {
+    const step = readFileSync(DEPLOY, "utf8").split("- id: verify-ci\n")[1].split("\n\n      ")[0];
+    expect(/^ *if: (.*)$/m.exec(step)![1]).toBe("steps.plan.outputs.go == 'true' && github.event_name != 'workflow_run'");
+    const script = step.split("run: |\n")[1].replace(/^ {10}/gm, "");
+    const tmp = mkdtempSync(join(tmpdir(), "handbook-deploy-ci-"));
+    try {
+      const run = (passed: number) => {
+        writeFileSync(join(tmp, "gh"), `#!/bin/sh\necho ${passed}\n`);
+        chmodSync(join(tmp, "gh"), 0o755);
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, REPO: "o/r", HEAD_SHA: "abc", REF_NAME: "dev" };
+        return spawnSync("bash", ["-e", "-c", script], { env, encoding: "utf8" }).status;
+      };
+      expect(run(0)).toBe(1);
+      expect(run(1)).toBe(0);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   // Audit pack-argus-handbook-c289c01776: never cancel an in-flight Pages deploy, and key concurrency by target.
   it("sets cancel-in-progress to false and does not key concurrency solely on github.ref", () => {
     const text = readFileSync(DEPLOY, "utf8");
