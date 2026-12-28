@@ -133,12 +133,21 @@ jobs:
           if git fetch origin "$BRANCH" 2>/dev/null; then
             remote_sha=$(git rev-parse "origin/$BRANCH")
             if git diff --quiet "origin/$BRANCH" -- schema/docs.json src/content/packages public/package-docs; then
-              echo "origin/$BRANCH already has the same synced docs; leaving it untouched."
               # Without an open PR those docs are not on their way to dev.
-              if [ -n "$(gh pr list --head "$BRANCH" --base dev --state open --json number --jq '.[0].number // empty')" ]; then
+              open=$(gh pr list --head "$BRANCH" --base dev --state open --json number --jq '.[0].number // empty')
+              if [ -n "$open" ]; then
+                echo "origin/$BRANCH already has the same synced docs, in #$open; leaving it untouched."
                 echo "synced=true" >> "$GITHUB_OUTPUT"
+                exit 0
               fi
-              exit 0
+              # A PR closed at this commit was closed by a person. None at all means an earlier run pushed and then
+              # failed to open one: sync again, so this run does.
+              closed=$(gh pr list --head "$BRANCH" --base dev --state all --json number,headRefOid --jq "map(select(.headRefOid == \"$remote_sha\"))[0].number // empty")
+              if [ -n "$closed" ]; then
+                echo "::notice::origin/$BRANCH already has the same synced docs, and their PR (#$closed) was closed; leaving both alone."
+                exit 0
+              fi
+              echo "origin/$BRANCH has the same synced docs but never got a PR; syncing again."
             fi
             last_author=$(git log -1 --format='%ae' "origin/$BRANCH")
             if [ "$last_author" != "$bot_email" ]; then
