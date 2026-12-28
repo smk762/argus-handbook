@@ -189,6 +189,19 @@ again (0.4.0 does not keep the mark): check the list.
 
 `register_services: false` or `register_nodes: false` in `vramstoker.yaml` turns either off.
 
+### Addresses outside your private network
+
+No token is sent over plain `http://` to a public address or a public DNS name ([ADR-0036](adr/0036-send-no-token-over-plain-http-outside-a-private-network.md)).
+Private addresses, single-label names (`rtx3090`) and names under `.local`, `.lan`, `.internal` and `.home.arpa` need
+nothing. For any other name, a tailnet's `*.ts.net` included, use `https://`, or list the host on the side that sends
+the token, as `host:port` separated by commas, and restart it:
+
+- on the broker, each agent and each service with a token: `ARGUS_PLAIN_HTTP_KEY_HOSTS=gtx1070.example.ts.net:9110`
+- on an agent, the broker: `ARGUS_PLAIN_HTTP_KEY_HOSTS=rtx3090.example.ts.net:8120`
+
+Set it in the `.env` file beside the compose file, or in the environment without Docker. Until then the node or service shows
+why its token was not sent, and the broker or agent logs `token_withheld` or `announce_withheld`.
+
 ### Pairing a GPU machine
 
 The dashboard's **Connect** tab has a command, two lines to paste together, under **Add a GPU host** ([ADR-0019](adr/0019-the-operator-pairs-an-agent-with-one-command.md)).
@@ -228,6 +241,7 @@ If the node does not show up, run `docker logs vramstoker-agent` on the GPU mach
 |---|---|
 | `agent_token_file_missing`, `agent_token_file_refused` | It has no usable token. Run the command's first line again, then `docker restart vramstoker-agent`. |
 | `announce_failed` | It cannot reach the broker: check the address, the broker's bind and the firewall. |
+| `announce_withheld` | The broker's address is a public one over plain `http://`, so the token was not sent: [list it or use https](#addresses-outside-your-private-network). |
 | `announce_refused`, 401 | The token is not this broker's agent token. Copy the command again. |
 | `announce_refused`, 403 | The broker has no agent token. Press the button on the Connect tab, or set `VRAMSTOKER_AGENT_TOKEN`. |
 | `announce_refused`, 409 | Another agent holds that node name. Use another name, or forget the old node (ADR-0012). |
@@ -438,6 +452,7 @@ tokens per second, time to first token, load time, the model's VRAM and the card
 ```bash
 docker compose exec broker vramstoker bench              # what can be benchmarked
 docker compose exec broker vramstoker bench ollama qwen3:8b   # add --json for the whole report
+docker compose exec broker vramstoker bench ollama qwen3:8b --ctx 32768   # what it takes with a longer context
 ```
 
 The command reads the caller token where the broker does: the environment, the file `ARGUS_ENV_FILE` names, or the
@@ -448,10 +463,16 @@ What it does to a running fleet:
 - It takes a `batch`, preemptible lease as tenant `vramstoker-bench` (ADR-0032), so with `admission: enforce` it queues
   behind other work for up to 5 minutes and stops between runs when a higher class needs the GPU. With
   `admission: observe` every lease is granted, so it runs beside whatever else is on the card and both slow down.
-- A model that is not loaded is loaded with a 4096-token context, which on an enforcing broker can evict an idle
-  model, as any lease can. A model that is loaded runs with the context it has; the report says which.
+- A model that is not loaded is loaded with a 4096-token context, or the one you choose (ADR-0035), which on an
+  enforcing broker can evict an idle model, as any lease can. A longer context takes more VRAM, and the lease asks for
+  it. A model that is loaded runs with the context it has and is never reloaded: to try another length, unload it first.
 - It sends at least 3 runs of 256 tokens, and keeps going until 30 s of generation (12 runs at most), so a fast card
   still gets a few power samples. It pulls nothing and sets no `keep_alive`.
+
+The report has three memory figures. `measured_vram_mb` is what the agent measured the service's container holding
+through NVML, which includes the runtime's own memory; it needs `container` set on the service and no other model loaded
+beside this one, and is otherwise empty with a note saying why. `model_vram_mb` is what Ollama reports for the model, and
+`gpu_used_peak_mb` is everything on the card.
 
 Power is the whole card's draw, sampled once per broker poll (`poll_s`), so other work on the card is in it. It needs
 agents on 0.8.0 or later and a card that reports power; otherwise the report has no power figure and says so.

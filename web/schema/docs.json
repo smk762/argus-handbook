@@ -5,8 +5,8 @@
       "package": "argus-lens",
       "repo": "smk762/argus-lens",
       "branch": "dev",
-      "commit": "f803ffbced82506cb21cfdedbac85b60c00c3c85",
-      "version": "0.20.1.dev26+gf803ffb",
+      "commit": "d4885545bfaa7d3165945d55d001ad44de3aa3b7",
+      "version": "0.20.2.dev7+gd488554",
       "pages": [
         {
           "file": "README.md",
@@ -454,8 +454,8 @@
       "package": "argus-curator",
       "repo": "smk762/argus-curator",
       "branch": "dev",
-      "commit": "499a0bab03207de3aac3d439efe7909de7bca470",
-      "version": "0.29.0",
+      "commit": "46027f10f502b3bd4f05b4538f4f6f5bd8c87422",
+      "version": "0.29.2.dev16+g46027f1",
       "pages": [
         {
           "file": "README.md",
@@ -770,15 +770,15 @@
         "src/content/packages/curator/docs/face-sources.md": "315f8cf457a285faccdf8c4b9d0a535e0c1611cbcf39c961e816e99f7f9b5084",
         "src/content/packages/curator/docs/garments.md": "28329b9da6ebe1815ee87b14b1d7dfd984a480298dcfe02c7969f19be9763aa0",
         "src/content/packages/curator/docs/gpu.md": "bd03c9a4cecbaeecc35fc7828cf809ad2d242d8b92991ef0c2a8e8e579a91b95",
-        "src/content/packages/curator/docs/http-api.md": "22470efa871145e76f23747eb884755f8947dd48ac2101d0e33b70ceaef03ff4",
-        "src/content/packages/curator/docs/manifest.md": "bf9050e6aa2a9b3cad558f97e735720bfc23319482cf8a17f1b6ad0ee06e3936",
-        "src/content/packages/curator/docs/moderation.md": "91ff5feef378bceaf8dd979c176fca46452327aacd39e2795e422076aadf24eb",
-        "src/content/packages/curator/docs/nudity.md": "4e3982301d13bee8bc140c67175cf8c605ac98977b81a1e4fc0235a97a329923",
+        "src/content/packages/curator/docs/http-api.md": "e478c34f1f37d8b8110cf262e60f74e6a840af49c49b72ec97432d6487afd2ff",
+        "src/content/packages/curator/docs/manifest.md": "9fa52184f5498671ef49b7512354406561316f228dae23f9394fe9ddd3fa1dfd",
+        "src/content/packages/curator/docs/moderation.md": "0b20cb3baa29a4570cfe3a906a88dffee616fdc3c74d8059b00cc28d0238e05a",
+        "src/content/packages/curator/docs/nudity.md": "ff7495b040ec6fa1a1833bbf1566be5d66a91d4b654988df65fab6c904aff850",
         "src/content/packages/curator/docs/policy-check.md": "1f04f90d235ef98dcee2d1c7682d5aa0b141a1ddf85ad38f42aa018b4a858e8d",
         "src/content/packages/curator/docs/prefilter.md": "a6e68ba56d96037d00fd8342986d77b969d2f83b5a0dd65efd99d4cb77e91aa3",
         "src/content/packages/curator/docs/scene-tags.md": "8fb733d4c428762f3fa0711361cbad011a1171507faf7632f1cc2b674eb384fe",
         "src/content/packages/curator/docs/scoring.md": "7bb8185d77128bbef826f1de4274e726b657b9192b575cf646ab9f6196e0d716",
-        "src/content/packages/curator/docs/sidecars.md": "8409eca19e63333f822b378150e3d7f66c9b1c43e1c23c9d7b23aac3fd496d12",
+        "src/content/packages/curator/docs/sidecars.md": "eb62527e98260823234ead14304ae9e1b4f1ae3932808d2f0e5e15e3eb0b2768",
         "src/content/packages/curator/docs/synthetic-face-sets.md": "e10339672e9e2aba03e0fe977196826371edb2e422d029059aec3eb3bc8d902f",
         "src/content/packages/curator/docs/xmp.md": "ce452fd82a1d2827740755c4144852ed56c2f5d68ce905b5e29edd9c2dff654f",
         "src/content/packages/curator/README.md": "79b4fefafe9cbd1686635bde972aa86caa96e517922026ac95bd7a18fed31471"
@@ -788,8 +788,8 @@
       "package": "argus-quarry",
       "repo": "smk762/argus-quarry",
       "branch": "dev",
-      "commit": "3afc5392ab3310873a5d46c19ba1cc057fc32d09",
-      "version": "0.7.1.dev4+g3afc539",
+      "commit": "133846c5e3bdf35d1651b193dca3fb5fa2eb5943",
+      "version": "0.7.2.dev2+g133846c",
       "pages": [
         {
           "file": "README.md",
@@ -883,8 +883,8 @@
       "package": "argus-forge",
       "repo": "smk762/argus-forge",
       "branch": "dev",
-      "commit": "4e7902967d8599991fce0881704e16a2c4cb18fa",
-      "version": "0.5.1.dev24+g4e79029",
+      "commit": "e383833328a5b9c579e21522cdedfc09852bc9d5",
+      "version": "0.5.2.dev15+ge383833",
       "pages": [
         {
           "file": "README.md",
@@ -1043,15 +1043,15 @@
         "src/content/packages/forge/docs/adr/0010-bind-loopback-by-default-and-make-every-interface-an-opt-in.md": "83770515a25559c031ab1df89ece9ace3ae16be92e68f3e1418562d4e79c9ae1",
         "src/content/packages/forge/docs/adr/0011-require-a-service-token-for-every-write-route-off-loopback.md": "4c1a9c1e4b3c7c40ab9ede2bf2baa90176784a4debc3b3be09efd1d7936c1829",
         "src/content/packages/forge/docs/adr/README.md": "eca5f7220901a22284d75a3311274d3e42d79a5f4b770f31858fe988b34250e8",
-        "src/content/packages/forge/README.md": "1cb57e2abd22fbb782b0c5be2d9bc365321575ad6d435cfeac3031c970b33ee0"
+        "src/content/packages/forge/README.md": "7fe10206562245159b3003d33e26adc38677c53d949617d3d20c6393eeeda3ee"
       }
     },
     "proof": {
       "package": "argus-proof",
       "repo": "smk762/argus-proof",
       "branch": "dev",
-      "commit": "1374bfb5ed5c255471d830efe1d8176f4f202c90",
-      "version": "0.11.1.dev2+g1374bfb",
+      "commit": "8f99581bba5ebf55ff4f90f1e88d82c1617ef0bb",
+      "version": "0.11.1.dev8+g8f99581",
       "pages": [
         {
           "file": "README.md",
@@ -1334,8 +1334,8 @@
       "package": "argus-puppet",
       "repo": "smk762/argus-puppet",
       "branch": "dev",
-      "commit": "2e945f55afefcc120e741ef9d5573c6f9c14012f",
-      "version": "0.5.1.dev28+g2e945f5",
+      "commit": "943b6c847ecb4f8fdaf2e19a1635f44d9b8d6ad6",
+      "version": "0.6.1.dev6+g943b6c8",
       "pages": [
         {
           "file": "README.md",
@@ -1542,6 +1542,18 @@
             "supersedes": [],
             "supersededBy": []
           }
+        },
+        {
+          "file": "docs/adr/0014-guard-the-host-and-trust-puppets-own-names.md",
+          "slug": "adr/0014-guard-the-host-and-trust-puppets-own-names",
+          "title": "0014. Refuse an unlisted Host on every request, and trust puppet's own container names",
+          "adr": {
+            "number": 14,
+            "status": "proposed",
+            "date": "2026-12-28",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
@@ -1559,15 +1571,16 @@
         "src/content/packages/puppet/docs/adr/0011-build-sessions-from-the-hashed-bytes.md": "4b77b3680f943389a18fa5192e0203ac37bc5d5d3a79521ed5e31c0c74c50b53",
         "src/content/packages/puppet/docs/adr/0012-grow-the-wire-contract-by-additive-minors.md": "b887e4e31d2542b3370a6107f329e9ab5ebf2418b755b295e012a3ea4be48b8e",
         "src/content/packages/puppet/docs/adr/0013-keep-the-wire-models-in-argus-cortex.md": "469c3f3598c118fe4a89f4628d0e37a8015ee940be4d9e5b7ffe59f953a1f916",
-        "src/content/packages/puppet/docs/adr/README.md": "447694f65c97916e0667e9d67033bf2fe485ed7378f5fd9863104dfc2dddbacf",
+        "src/content/packages/puppet/docs/adr/0014-guard-the-host-and-trust-puppets-own-names.md": "6b28edb2a7f51acb6365b773fd67c34feaae08a6b54e69c1a3d0279a2e39deaf",
+        "src/content/packages/puppet/docs/adr/README.md": "d86cffd1b865ff86097e1159da142c7e8c7638635f2fbcd3a0cc989694786402",
         "src/content/packages/puppet/docs/cli.md": "26132cc9ba34d87ba34ee2d6c6ab7c22be8a0954ae952f8ce5a2a55a05ad6838",
         "src/content/packages/puppet/docs/conditioning.md": "a00c681fc00bd4a8dc0f32fe791bae4a7cb2cfb88d5ff41b6eab103436b77889",
-        "src/content/packages/puppet/docs/deploy.md": "2ddd3d32676c106eeb6f193a305daad7ad560b1c26b9a9c041f2fc20a45e7a7f",
+        "src/content/packages/puppet/docs/deploy.md": "2891e2b96dbda3605074cfdf69603927a241d4da188a48058afc1177e86af550",
         "src/content/packages/puppet/docs/index.md": "f2402ef8afe84530c9cd01850e515634afca9ff644d58b33dcd6d914140014bd",
         "src/content/packages/puppet/docs/metrics.md": "db85334271259f23eee9317ea4f0e983e03c02aacb273b3175281e1baee0821e",
         "src/content/packages/puppet/docs/models.md": "889ca89e057431ca91df98359bb4cc1bb7ebc8e64d111db352257f4977962f49",
         "src/content/packages/puppet/docs/pose-vector.md": "eef23dd6f5026a906a901af2ad2b454888665b5f3d6ba6e3eebfa7f0dd203513",
-        "src/content/packages/puppet/docs/server.md": "cf2fe2532b1b3c5e2a942e18aa43966a608507d69aa714fe516a75330e71a552",
+        "src/content/packages/puppet/docs/server.md": "903dfe30475e45905b638b4ed0fd9850a13b207b21eab7e19cfab9bf1d76a465",
         "src/content/packages/puppet/README.md": "9ad13ba77cdb911d8b3f71a0d59be9fb2d83f99084af5500f53cc855b8b26115"
       }
     },
@@ -1575,8 +1588,8 @@
       "package": "argus-atlas",
       "repo": "smk762/argus-atlas",
       "branch": "dev",
-      "commit": "dc1160eeafeb9c3af790d7b24e21b3678bb3a50b",
-      "version": "0.7.0rc2.dev42+gdc1160e",
+      "commit": "e44f6fcfd34b910445106b965dab2c3362f1b4c4",
+      "version": "0.7.2.dev10+ge44f6fc",
       "pages": [
         {
           "file": "README.md",
@@ -1650,8 +1663,8 @@
       "package": "argus-darkroom",
       "repo": "smk762/argus-darkroom",
       "branch": "dev",
-      "commit": "38bf0317b45667e86a2c97b5c830b291180a21af",
-      "version": "0.5.1.dev27+g38bf031",
+      "commit": "59880e8dd172bb0ffdbab9813b454e7b15db52c1",
+      "version": "0.6.1.dev23+g59880e8",
       "pages": [
         {
           "file": "README.md",
@@ -1666,16 +1679,16 @@
       ],
       "held": [],
       "files": {
-        "src/content/packages/darkroom/README.md": "2837392a40ece4df4bd445cadc4937aa07cf63703a5ffde7ed642493318b4637",
-        "src/content/packages/darkroom/spec.md": "903b8a2a990fdc45b8c06615929523e74ebead64b4858a214eb4b6fcdace02a1"
+        "src/content/packages/darkroom/README.md": "11826c1579a66d6b7b8770dbd7f9cb1db65d783adfcc7d35170325e2955955cd",
+        "src/content/packages/darkroom/spec.md": "1158273a88f9c47be044a4acc4f64ab36446a6df6188f89abee48720fe6a78f9"
       }
     },
     "mint": {
       "package": "argus-mint",
       "repo": "smk762/argus-mint",
       "branch": "dev",
-      "commit": "0c208cdcd02bf3233d9f83a380aef9da5c99024e",
-      "version": "0.6.1.dev11+g0c208cd",
+      "commit": "73c632e1733a61a01a573c885a0fa1caa9ec02dd",
+      "version": "0.7.1.dev13+g73c632e",
       "pages": [
         {
           "file": "README.md",
@@ -1974,8 +1987,8 @@
       "package": "argus-survey",
       "repo": "smk762/argus-survey",
       "branch": "dev",
-      "commit": "70dcc76cba71d066ea5eb8bb7768be90e053e623",
-      "version": "0.5.0",
+      "commit": "a4d5677575606ae0fbd16eeda993522ffde6109e",
+      "version": "0.5.1.dev12+ga4d5677",
       "pages": [
         {
           "file": "README.md",
@@ -2054,7 +2067,7 @@
       "files": {
         "src/content/packages/survey/docs/adr/0001-retire-the-built-in-viewer.md": "7dd13e69f2d4b24fb2b36b7607fd882d1428407a1538086408bcaf8b68b182dc",
         "src/content/packages/survey/docs/adr/README.md": "4fddd7bcf3d6f238a585db6b4e7799e921917cb1445f1be7c8a95dd827bd9bae",
-        "src/content/packages/survey/docs/api.md": "b590f4e2e15b3102ff1a64a034fa8de8684851d9bd70cd0c2bb724bff0212a66",
+        "src/content/packages/survey/docs/api.md": "b02b3c0d8cc3b2c34bc6cf4cfdd156e1850a6e9b12a1e5ca5837a8992d8bd6be",
         "src/content/packages/survey/docs/atlas-showcase.md": "5db2fa11f86fc9cc205eabe3776d6ca390c4a284de932d4c044f4bff73689932",
         "src/content/packages/survey/docs/cli.md": "cf99dbacdfaf4d432a7e7eb1196c22ba3a566363729592ab32f6428e8ac7b9d9",
         "src/content/packages/survey/docs/data-sources.md": "86902eadf9bbb1b1cdb0c9ca0f5eccedbca5da097b4871d3ddf0abf34038dd09",
@@ -2062,7 +2075,7 @@
         "src/content/packages/survey/docs/methods.md": "6727b64665bc0ae2d46f7fd445111b255e408d718d5f5c74c0f30c10efa89f5f",
         "src/content/packages/survey/docs/provenance.md": "90f454c1e0c49aff8f2e46362b862d78d54e23982c38c7c67059f01adbc161e3",
         "src/content/packages/survey/docs/runbook.md": "1fa8a3312131d30ce296beda8823f309f60a70dfcba42b0a3ef9fe3e204c4da9",
-        "src/content/packages/survey/docs/steps.md": "8a503e92631cd70e36d407b1561c933d2280f4bb9f7f6cb748093298dfbb1351",
+        "src/content/packages/survey/docs/steps.md": "384abd1a6f519d5c5984a923b26422b6d6f8498d6913cbc28173481657bb5b09",
         "src/content/packages/survey/README.md": "992d5abece13a05d59fac4e49f4d347a57f056d8035b4ade6aec991ddc9743da",
         "src/content/packages/survey/SPEC.md": "2c460934f0286f845cb985aed7b21040dc1a44a082ae452bb0127bb5d3e3f88a"
       }
@@ -2071,8 +2084,8 @@
       "package": "argus-mask",
       "repo": "smk762/argus-mask",
       "branch": "dev",
-      "commit": "794894527fe7c35ce50b768568c7acb5db3e6279",
-      "version": "0.7.1.dev33+g7948945",
+      "commit": "91fdc1e450d8b1a5b2aeb818c7e61d27db103692",
+      "version": "0.8.1.dev30+g91fdc1e",
       "pages": [
         {
           "file": "README.md",
@@ -2265,7 +2278,7 @@
         "src/content/packages/mask/docs/consented-faces.md": "42662ee980ef151ae67e1e00daaa6eb3306930a682d655adbe1a589bd1529640",
         "src/content/packages/mask/docs/likeness-release.md": "35ef9811cadf41135d92cca3142c70f752e59a1909d9d241aa1b8be2534ce682",
         "src/content/packages/mask/docs/splat-heads.md": "22d41a0a6f9f2029b35bef63d28265da0e6bb52b38404cd98b93c16504a5d964",
-        "src/content/packages/mask/docs/synthetic-faces.md": "fcb8f619a057ba4157e0c3e08a133df443827abeac2724e12c8f1376666c22b4",
+        "src/content/packages/mask/docs/synthetic-faces.md": "e5d9ab5f918dc7ab76665725db707b5eb42cf6de719a1274db88679b74229a08",
         "src/content/packages/mask/docs/voices.md": "89d3ffe9fde0d791c8f6d41ba9067b27aeb7347c68dc65fcead7a37e63f1d9b3",
         "src/content/packages/mask/README.md": "6e4a818788f6bd2b59a15f5b8eb4bb37b80d28b78f4c67e596ec6cd0d5edcaeb",
         "src/content/packages/mask/spec.md": "42467a8b02e7db6dd4b1c89856b4f66283ad4178f7fd98ea3372576c116342ae"
@@ -2275,8 +2288,8 @@
       "package": "argus-scout",
       "repo": "smk762/argus-scout",
       "branch": "dev",
-      "commit": "69d6bbf15cb9259f46d787cd445896d533eb7e7e",
-      "version": "0.3.1.dev124+g69d6bbf",
+      "commit": "12692f75034bd27b7540f4008ea0a421598e449d",
+      "version": "0.4.1.dev6+g12692f7",
       "pages": [
         {
           "file": "README.md",
@@ -2568,8 +2581,8 @@
       "package": "argus-echo",
       "repo": "smk762/argus-echo",
       "branch": "dev",
-      "commit": "57dd481c6e644d93e55044fbd9164568b1a095d8",
-      "version": "0.4.1.dev574+g57dd481",
+      "commit": "f81fd3cc5b2a65820be722d40a10d64c732c477c",
+      "version": "0.5.1.dev20+gf81fd3c",
       "pages": [
         {
           "file": "README.md",
@@ -2799,7 +2812,7 @@
         "src/content/packages/echo/docs/adr/0001-each-engine-is-its-own-server-environment-and-image.md": "6ad2a24e2bbf26e5921dd8c7395c9e80857e26b29ee393b048dda9eb9ab0974a",
         "src/content/packages/echo/docs/adr/0002-one-s3-bucket-per-engine.md": "6692a2ce0f199757c7552c03edf673bf9f6e360b0f5cef7249dba7579cf636f0",
         "src/content/packages/echo/docs/adr/0003-one-http-contract-per-capability.md": "1b1d6b0c94ec47738519756f1c9aa8d09e2d64789f10425d1a84d2c7d484f9d7",
-        "src/content/packages/echo/docs/adr/0004-clone-archives-carry-safetensors-never-a-pickle.md": "594f328f834bacc33c8d1a9f6a48a9f4e796a0b162398acee200e6b12bd69805",
+        "src/content/packages/echo/docs/adr/0004-clone-archives-carry-safetensors-never-a-pickle.md": "605c38afb5fc0997c3046e7e8a4ee94028deffd1d47230e3cbc5963fb3c3251a",
         "src/content/packages/echo/docs/adr/0005-pin-every-image-install-to-exact-versions.md": "aa9b65af8077358cce019fee93c8cd57b2eceb50a7de448d799c288ea96a9053",
         "src/content/packages/echo/docs/adr/0006-xtts-v2-is-the-suites-cloning-engine.md": "ec286e25dd379f73a877d532a00e3ddd83840fc61397c1e4d35ecd2df8cb1b12",
         "src/content/packages/echo/docs/adr/0007-grok-is-a-hosted-engine-behind-the-tts-contract.md": "0aa485be3a8c5bc688218fe4952d6080330dfd9150fac16edc2f34003d7cd67d",
@@ -2807,16 +2820,16 @@
         "src/content/packages/echo/docs/adr/0009-keep-groks-daily-budget-across-a-restart.md": "6f3e26f4c49800224aa248d0bd64d88897b1d2b974fad44b71c4212f8c98d55e",
         "src/content/packages/echo/docs/adr/0010-open-clone-routes-with-echo-clone-insecure-only-on-loopback.md": "a8810b617fdf66471016694431201a307c8790e74ec11da435918bb73650bb6c",
         "src/content/packages/echo/docs/adr/0011-groks-synthesis-has-its-own-development-opt-out.md": "5e6361f05a373f0c4f9bc47194ee99cc2b465e5d61d7b0f43e91d891feadf620",
-        "src/content/packages/echo/docs/adr/0012-stored-clones-are-safetensors-and-no-server-unpickles.md": "beac93f67fea8783481abf4eedf2b40e475d3d615c62a01b1acf6b7c1c2e04b1",
+        "src/content/packages/echo/docs/adr/0012-stored-clones-are-safetensors-and-no-server-unpickles.md": "59177e4e59c994dd407a241b7b42308cd7fb7516436f538378032ea1715f4dea",
         "src/content/packages/echo/docs/adr/0013-optional-caller-bearer-required-off-loopback.md": "d7f0db5349c760053a963ce3d3ff460816e3315f8e3be0906c94d5d689e9035e",
         "src/content/packages/echo/docs/adr/0014-wyoming-bridges-publish-on-wyoming-bind.md": "fc20a47af1196c60c9396152fd4d0fbfcba661238ff9b4f4298d5f512b004b44",
         "src/content/packages/echo/docs/adr/README.md": "10c7e3eb53962e18bfcd1ae6ff20a873db9d4fc97081be7c5f41bc7ddd97a593",
         "src/content/packages/echo/docs/api.md": "968f8ce2c359eb5e0369cb95f082b98c00ce2d407f064a511b1332bb9c9eccaa",
-        "src/content/packages/echo/docs/miso-api.md": "9355b29cac432d5188345e5de5063e8e7b57d2a75b283f174eca7d4000520b7f",
+        "src/content/packages/echo/docs/miso-api.md": "3955a760347b42bfb38ec008307f3cadfd8b9f6a04a56bb7058995cc5b46d8af",
         "src/content/packages/echo/docs/miso-config.md": "23feaf07c46a814d4df1cbdfc5247ec2daa015e7e11671118e33b1d45b4a11b0",
         "src/content/packages/echo/docs/new-engine.md": "283b8fe61111b4d84d34a4b964d1ebcf467dc4b6a3bb17f5c29b206975044b30",
         "src/content/packages/echo/docs/qwen.md": "3257b9b5d0a6e4263050f4cfa3000395a173e06d60ffb248122fa670b220090b",
-        "src/content/packages/echo/docs/voice-cloning.md": "d77e2f6ed4133cbcc785f5bb937b049887c10348d06406701dea418bbfd7df9f",
+        "src/content/packages/echo/docs/voice-cloning.md": "6472ed74b85e894a42544478e60c56dde27bf95101a1ae4de6b73b948463161c",
         "src/content/packages/echo/docs/whisper.md": "3bde3d9c84434e7a4d93d28c7e7063785f5d7c8e376869b23da992494f5b3bc1",
         "src/content/packages/echo/docs/xtts.md": "54d2fc7c3db6530298b71d6b4c85a84a201fff34a20c6d38739e8b6b3555c451",
         "src/content/packages/echo/README.md": "0203aa1f591afdb5229bd81aefc514c7447e92fef6f79104081ac5a2d65ad420"
@@ -2826,8 +2839,8 @@
       "package": "vramstoker",
       "repo": "smk762/vramstoker",
       "branch": "dev",
-      "commit": "518f5ab7cf838c7017c0c910f1155c126b254325",
-      "version": "0.8.0",
+      "commit": "538eb58ecb532f2813827fb25e58e97984d1f439",
+      "version": "0.9.1.dev23+g538eb58",
       "pages": [
         {
           "file": "README.md",
@@ -3264,11 +3277,47 @@
             ],
             "supersededBy": []
           }
+        },
+        {
+          "file": "docs/adr/0035-a-benchmark-may-name-a-context-length-but-never-reloads-a-model.md",
+          "slug": "adr/0035-a-benchmark-may-name-a-context-length-but-never-reloads-a-model",
+          "title": "0035. A benchmark may name a context length, but never reloads a loaded model",
+          "adr": {
+            "number": 35,
+            "status": "accepted",
+            "date": "2026-12-27",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0036-send-no-token-over-plain-http-outside-a-private-network.md",
+          "slug": "adr/0036-send-no-token-over-plain-http-outside-a-private-network",
+          "title": "0036. No token goes over plain http outside a private network, unless its host is listed",
+          "adr": {
+            "number": 36,
+            "status": "accepted",
+            "date": "2026-12-28",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0037-grant-every-card-of-a-multi-gpu-lease-at-once-or-none.md",
+          "slug": "adr/0037-grant-every-card-of-a-multi-gpu-lease-at-once-or-none",
+          "title": "0037. Grant every card of a multi-GPU lease at once, or none",
+          "adr": {
+            "number": 37,
+            "status": "proposed",
+            "date": "2026-12-28",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
-        "public/package-docs/vramstoker/docs/demo.png": "99cff26d5a0a8fd43310213f074004b1361e57712c7f5791e835bdd2df8129bf",
+        "public/package-docs/vramstoker/docs/demo.png": "205ff06f7e60bbe90f99af4b84a5c91e3a910a06e71c726c9a6bf8a56665a515",
         "src/content/packages/vramstoker/docs/adr/0001-decide-where-gpu-work-runs-never-run-it.md": "3c4790e82e09a72d0b21b15880ba2d6c41524f038c9d34fadec4d775f003eae8",
         "src/content/packages/vramstoker/docs/adr/0002-every-action-ships-report-only-first.md": "29c2d8a1df73971d342183528a8e1fa2e4cf8ec47217129f39126a65ba187d13",
         "src/content/packages/vramstoker/docs/adr/0003-busy-is-queued-never-a-4xx.md": "6023b483f716660f833096ab6a3d668c609cfe370721d9b09e7ad15813d10258",
@@ -3303,9 +3352,12 @@
         "src/content/packages/vramstoker/docs/adr/0032-a-benchmark-is-a-caller-that-takes-a-lease.md": "4f3acfcbdf2b86604431b55cdc0fafafc7f046dabd29841d4488408e3062d2d8",
         "src/content/packages/vramstoker/docs/adr/0033-rename-to-vramstoker-and-keep-reading-the-old-names.md": "22b4e6757d024f8bd9383582f85595bb56c93e3c44a6b8e3b33beb38ba783c2d",
         "src/content/packages/vramstoker/docs/adr/0034-deploy-by-hand-and-keep-octopus-optional.md": "3319bea7f01cad3beb446a3d1729c6309c1fe7c64645611bf8738ce1a1f5d402",
-        "src/content/packages/vramstoker/docs/adr/README.md": "73b94de82f790036e7ed8517f01a25239968d68002c979490b7d03be110a7eb1",
-        "src/content/packages/vramstoker/docs/install.md": "8a9730551a7cd1670e03617ba53f4a052aea7248a1498bab19506ec99cce5e91",
-        "src/content/packages/vramstoker/docs/operating.md": "27c17a954a93c8e3d3a834e5fbed2cabb75b4cc26a1f39c30574699719d646b7",
+        "src/content/packages/vramstoker/docs/adr/0035-a-benchmark-may-name-a-context-length-but-never-reloads-a-model.md": "79ee8859b31d9edc41ac5c1159af862aac738f5f2c510936c1c373e493fcbf3e",
+        "src/content/packages/vramstoker/docs/adr/0036-send-no-token-over-plain-http-outside-a-private-network.md": "3ef99ec6c982d1c0411cf7aa7f839d1f6b289d1ac56e53f63f6e6516bdca4e45",
+        "src/content/packages/vramstoker/docs/adr/0037-grant-every-card-of-a-multi-gpu-lease-at-once-or-none.md": "6980048b2569f9cb60cc358bd5543721dc6c2e5db8197d1b62d18e509b7dd180",
+        "src/content/packages/vramstoker/docs/adr/README.md": "3c639ffed4d8fcf96bbe2079eac49c9bc746245d9ecbeefda6b98ac231e6c5de",
+        "src/content/packages/vramstoker/docs/install.md": "f8baad1592bef4b245c7de08207d9ea01f1f6bac27b5dbfb42477381825a9ad1",
+        "src/content/packages/vramstoker/docs/operating.md": "6d4b6a8db059159e871b861d298fed6f243f4272ee7bf4ab8fc2a9c535be9c9b",
         "src/content/packages/vramstoker/README.md": "f15b4d13379da024bb49564c79aa94819edd4c44e71f44b9116cd7121a7ed021"
       }
     },
@@ -3313,8 +3365,8 @@
       "package": "argus-herald",
       "repo": "smk762/argus-herald",
       "branch": "dev",
-      "commit": "c03086fd06fc1c543ac84caa1b0a654dc4a8c564",
-      "version": "0.6.1.dev32+gc03086f",
+      "commit": "0322e33d90afd192a4f7ef4b9e77a01d9b05c03c",
+      "version": "0.7.1.dev10+g0322e33",
       "pages": [
         {
           "file": "README.md",
@@ -3359,7 +3411,7 @@
         "src/content/packages/herald/docs/media.md": "4937fa49f6b93e7456996202d67e78ea5798b7c92d18e87e4ef7fbfde3d07dc6",
         "src/content/packages/herald/docs/metrics.md": "8e5be97578068a9f1a8c87bd12fef692944d2dc59c7f11dc92e123c8ccf61a3d",
         "src/content/packages/herald/docs/posts.md": "845abe8e52f00d1e35c297bcd14e51be4173cbde93449d9386d0df71995ce23e",
-        "src/content/packages/herald/docs/privacy.md": "9fe805be36b060c2ad60db5516b1569c0ed198b8436de03f35374de3272ffd7f",
+        "src/content/packages/herald/docs/privacy.md": "555971b5d356fcc33d0ace546be35eb5f9175ff57947fff033c15102a5fd123d",
         "src/content/packages/herald/README.md": "325a2c703433fc6c050378fbe1a3bc7dfba5890f8e16863c156949cde36bbdde"
       }
     },
@@ -3367,8 +3419,8 @@
       "package": "argus-retina",
       "repo": "smk762/argus-retina",
       "branch": "dev",
-      "commit": "3af01b64026d2dfe88c00b3fb8e2687b8b4d5897",
-      "version": "0.5.0",
+      "commit": "a1daee6c54a6d93c930f0e9a059173d9bc805ec9",
+      "version": "0.5.2.dev2+ga1daee6",
       "pages": [
         {
           "file": "README.md",
@@ -3508,8 +3560,8 @@
       "package": "argus-cortex",
       "repo": "smk762/argus-cortex",
       "branch": "dev",
-      "commit": "e106445615ed0f019e9cdca006ccaf224f280d2a",
-      "version": "0.24.1.dev2+ge106445",
+      "commit": "aa42a2118562783935ac18ae05cc8de4b25c64ad",
+      "version": "0.26.1.dev7+gaa42a21",
       "pages": [
         {
           "file": "README.md",
@@ -3665,7 +3717,7 @@
           "title": "0012. Services bind loopback by default; write routes need a service token off loopback",
           "adr": {
             "number": 12,
-            "status": "proposed",
+            "status": "accepted",
             "date": "2026-12-09",
             "supersedes": [],
             "supersededBy": []
@@ -3677,7 +3729,7 @@
           "title": "0013. /etc/argus holds only what every argus container may read",
           "adr": {
             "number": 13,
-            "status": "proposed",
+            "status": "accepted",
             "date": "2026-12-09",
             "supersedes": [],
             "supersededBy": []
@@ -3689,7 +3741,7 @@
           "title": "0014. Keep the host GPU lock in a root:argus 3770 directory, and observe holders with a soft cap",
           "adr": {
             "number": 14,
-            "status": "proposed",
+            "status": "accepted",
             "date": "2026-12-09",
             "supersedes": [],
             "supersededBy": []
@@ -3701,7 +3753,7 @@
           "title": "0015. A signed user token beside the consumer token, verified by argus_cortex.auth",
           "adr": {
             "number": 15,
-            "status": "proposed",
+            "status": "accepted",
             "date": "2026-12-11",
             "supersedes": [],
             "supersededBy": []
@@ -3737,11 +3789,47 @@
           "title": "0018. CI through argus-ci's reusable workflows, pinned to a release's commit",
           "adr": {
             "number": 18,
-            "status": "proposed",
+            "status": "accepted",
             "date": "2026-12-24",
             "supersedes": [
               6
             ],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0019-a-standalone-product-prefixes-variables-with-its-own-name.md",
+          "slug": "adr/0019-a-standalone-product-prefixes-variables-with-its-own-name",
+          "title": "0019. A standalone product prefixes its variables with its own name",
+          "adr": {
+            "number": 19,
+            "status": "accepted",
+            "date": "2026-12-25",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0020-keep-a-services-own-credentials-out-of-the-suite-file.md",
+          "slug": "adr/0020-keep-a-services-own-credentials-out-of-the-suite-file",
+          "title": "0020. Read a service's own credentials from its environment only, never the suite file",
+          "adr": {
+            "number": 20,
+            "status": "accepted",
+            "date": "2026-12-26",
+            "supersedes": [],
+            "supersededBy": []
+          }
+        },
+        {
+          "file": "docs/adr/0021-share-typescript-through-an-npm-package-in-cortex.md",
+          "slug": "adr/0021-share-typescript-through-an-npm-package-in-cortex",
+          "title": "0021. Share TypeScript through an npm package in argus-cortex",
+          "adr": {
+            "number": 21,
+            "status": "accepted",
+            "date": "2026-12-28",
+            "supersedes": [],
             "supersededBy": []
           }
         }
@@ -3759,23 +3847,26 @@
         "src/content/packages/cortex/docs/adr/0009-containers-read-a-root-owned-group-readable-suite-file.md": "c822f7e1f16316af8833550eba1ae4fea2941a147f512ea5686a5bd21bc659ab",
         "src/content/packages/cortex/docs/adr/0010-name-service-variables-argus-service-and-declare-them.md": "f0a39b9e2dd8345363a01fec7bd56b7f18f378c089e601c8acca8776ae303c18",
         "src/content/packages/cortex/docs/adr/0011-refuse-a-suite-file-other-users-can-read-root-owned-too.md": "3b988960b6ff8053145ec8f3343cc045a107fa21413bc8f3263e9a5d962f3ba0",
-        "src/content/packages/cortex/docs/adr/0012-services-bind-loopback-by-default-write-routes-need-a-service-token-off-loopback.md": "c49a478bc435ac1d37f8237b673e05d592d42cac4aef1e08a160293527a00457",
-        "src/content/packages/cortex/docs/adr/0013-etc-argus-holds-only-what-every-argus-container-may-read.md": "b12af86d9d4c40c62633ede144fcc722cfccfff7f85fefb85775fe6a2c33a870",
-        "src/content/packages/cortex/docs/adr/0014-gpu-lock-in-a-group-directory-observed-with-a-soft-cap.md": "369ad52e3d85df9802d7615460a46d667f5d9b2fb1f8984971c25b5702c33878",
-        "src/content/packages/cortex/docs/adr/0015-a-signed-user-token-beside-the-consumer-token-verified-in-cortex.md": "64aea6090f4a1842b2d870b60635c19985a4625581a45f5dc93c4f882549735c",
+        "src/content/packages/cortex/docs/adr/0012-services-bind-loopback-by-default-write-routes-need-a-service-token-off-loopback.md": "a042c78a9724f5f6f2f10d4dd8dedbf0fbade5efe49a7cd7298a9958ce1efc81",
+        "src/content/packages/cortex/docs/adr/0013-etc-argus-holds-only-what-every-argus-container-may-read.md": "c4847b09b8256badd04a3f5604b85675f3ea94bf966c86613549e859a99ae4f7",
+        "src/content/packages/cortex/docs/adr/0014-gpu-lock-in-a-group-directory-observed-with-a-soft-cap.md": "7413a8b8a704227e47c4d9d7b383f6bdd58970c9351c56043c9d29a4cf42517e",
+        "src/content/packages/cortex/docs/adr/0015-a-signed-user-token-beside-the-consumer-token-verified-in-cortex.md": "9376cfcb60234be958710167b0f11ea2f09ed7e21ac101cb90494085c4df0a5d",
         "src/content/packages/cortex/docs/adr/0016-refuse-a-dns-rebound-host-on-every-http-request.md": "0dc72dd442ee67701d1ed863ebca6b850d22e5df1e5a3b096c768d588f764d31",
         "src/content/packages/cortex/docs/adr/0017-run-every-consumers-tests-on-a-cortex-change.md": "a573c6130e25d00dc7b6db3f4da9f2285d0c0c84f9584fb7b9b18cb4546c2f74",
-        "src/content/packages/cortex/docs/adr/0018-ci-through-argus-ci-pinned-to-a-release-commit.md": "9bd3d3670a56c1d1530af6f7721a7fca9b45777c33147082fe79018fcd5e4dd0",
-        "src/content/packages/cortex/docs/adr/README.md": "6f555795ab3c7c85167da2261f5a9d7a5aa2e1897fab46eabe1fd5cb9d0f654f",
-        "src/content/packages/cortex/README.md": "0612358225c20d9a7b940b1f7f812b7bd8a3607e3e263dd42720c7a30cec52e2"
+        "src/content/packages/cortex/docs/adr/0018-ci-through-argus-ci-pinned-to-a-release-commit.md": "dd7f035ea665710f838ad3f9ee13d73b862fb50af060b6b40a1fa179f2745357",
+        "src/content/packages/cortex/docs/adr/0019-a-standalone-product-prefixes-variables-with-its-own-name.md": "f9e10b484ce91945eb77ab2afcab4e035289084ad7970ca6bcb072e318000f55",
+        "src/content/packages/cortex/docs/adr/0020-keep-a-services-own-credentials-out-of-the-suite-file.md": "fa4ea0c70d1a6a32264785c7670e1a2b200b9477bc8b0f8e39cbfa3b10916f19",
+        "src/content/packages/cortex/docs/adr/0021-share-typescript-through-an-npm-package-in-cortex.md": "2ade590289de1426e0bc0b7fe53b1b7908c8b2143a7109ca110d83c1eba9cb80",
+        "src/content/packages/cortex/docs/adr/README.md": "ca560313d647b6a78400752b892cfaf63a9903e0fa8b8c1229fa0e8e649eaaee",
+        "src/content/packages/cortex/README.md": "41255579fbc37be498f8d790fc95ffadba78fe21d8bb879be7a53d5d8734ac9e"
       }
     },
     "auditor": {
       "package": "ai-code-auditor",
       "repo": "smk762/ai-code-auditor",
       "branch": "dev",
-      "commit": "51832d59631b4f528980d151b5cac74674c568d7",
-      "version": "0.3.1.dev4573+g51832d59",
+      "commit": "5fdd765fd4043d97b37f7aa0497e3129eb4eca68",
+      "version": "0.3.1.dev5147+g5fdd765f",
       "pages": [
         {
           "file": "README.md",
@@ -3803,10 +3894,10 @@
         "public/package-docs/auditor/docs/img/packs.png": "20a6b37dc89f615b6c66d6ea301dedea09ccb959724f6e73db19d6a1ef11261d",
         "public/package-docs/auditor/docs/img/trust-earned.png": "ba538300ff552b0cd6b71fff390b1b9b0e3dbc05e301a87fcea71094e01b276c",
         "public/package-docs/auditor/docs/img/trust-flow.png": "913e47b1576e98d1ecae854fc6863b48b2ad94277ab73bb4b2c307a2f93366ab",
-        "src/content/packages/auditor/docs/deployment.md": "e1d7d0ba9190e5c720b637f8b686eff452f96d7eb6f3dd9031ae77d176f0f9e2",
+        "src/content/packages/auditor/docs/deployment.md": "9b7f557fd21125ba53054b4d040924bb41cc36bbc117159f8b15aa91e61e16ad",
         "src/content/packages/auditor/docs/repair-quickstart.md": "f3264df83d717ecd30b33609d878d0810b2f52a3ddcf8e4780acbb0ad66c0761",
         "src/content/packages/auditor/docs/spec.md": "86a635cd9c3faaf452d3f68948c45693f17d9d54e9b4701470f3a91db5b57996",
-        "src/content/packages/auditor/README.md": "4e334de2dd30458ddb04daf26a3eacb164ef9910c512ab4bb273da3b91c10078"
+        "src/content/packages/auditor/README.md": "7336523d53247d3d68278a2c0dea170bf103fe8addf4b06fe74b6a09b69f24aa"
       }
     }
   }
