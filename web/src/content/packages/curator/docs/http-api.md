@@ -93,7 +93,7 @@ write-guard still refuses a cross-site write.
 | `POST /scan/folder` | Scan + score + dedup + face-cluster → `ScanSummary`. With `target_profile.modality` `speech`, scores the folder's WAV/FLAC clips instead (rows in `clips`; see [Speech scans](speech.md)) |
 | `GET  /scan/{scan_id}` | Cached summary, paginated via `?offset=&limit=` |
 | `GET  /thumb?path=<rel>&scan_id=<id>` | `image/webp` thumbnail from the mount, of the cropped frame when that scan cropped it |
-| `GET  /image?path=<rel>&scan_id=<id>` | Original image bytes, same containment as `/thumb` |
+| `GET  /image?path=<rel>&scan_id=<id>` | Original image bytes, same containment as `/thumb`. 403 for an image under [the under-18 rule](moderation.md#the-under-18-rule-minor-exposed), exposed or unchecked |
 | `POST /scan/{scan_id}/select` | Dry-run of the export filter, cap, ranking and split → `{total, kept, rank, train, held_out, rows: [{rel_path, abs_path, kept, keep_reason, rank, split}]}`, kept rows first and best first. Read `kept` for whether a row is in the selection; `keep_reason` is why it was left out, empty when kept. Writes nothing. See [Ranking, max_keep and splits](#ranking-max_keep-and-splits). A speech scan's rows carry `speaker_id` (and `consent_distance` under `speech.consent_record`, [consented voice binding](speech.md#consented-voice-binding)), and `speech` the hours kept ([Speech scans](speech.md#select-and-export)) |
 | `POST /scan/{scan_id}/delete` | Delete source files in the scan (`rel_path` or `rel_paths`, all or nothing: a path not in the scan is a 404, a running scan a 409) and drop their rows → `{rel_paths, total}`. Any image needs `--allow-delete` / `ARGUS_CURATOR_ALLOW_DELETE=1` / `ARGUS_CURATOR_DEVMODE=1` (else 403 unless under-18 exposed); `/health` reports `delete_any` |
 | `POST /upload` | Multipart image upload (`files` + `folder`) into a folder under the source root. Each file is capped at `ARGUS_CURATOR_MAX_UPLOAD_MB` (default 50); a larger one is a 413 and nothing is saved |
@@ -213,6 +213,13 @@ feature's page ([Face attributes](face-attributes.md), [Scene tags](scene-tags.m
 [Policy check](policy-check.md), [Face sources](face-sources.md)).
 
 ## Ranking, max_keep and splits
+
+A `move` never replaces a different file at the destination, nor puts an image
+beside another image's sidecar: the image or clip stays in the source, and `ExportResult.conflicts` lists it as
+`{"source": "a/IMG_1.jpg", "kept": "IMG_1.jpg"}` (`source` relative to the
+scanned folder, `kept` relative to `dest`). A client should show these. If every
+file is refused, the manifest already at `dest` is left alone and
+`manifest_path` is null.
 
 `POST /scan/{id}/select` and `POST /export` run the same selection
 (`selection.plan_selection`): the filters, then the cap, then the ranking,

@@ -88,8 +88,10 @@ Every line of `.env.example` is a comment, so a fresh copy sets nothing: ComfyUI
 the other backends stay off until their URL is set. **Without `ARGUS_DARKROOM_AGE_URL` or the suite-wide
 `ARGUS_CURATOR_URL`, the image runs no age check**, and nothing refuses to start: set it unless you mean to go without.
 
-An `.env` written for 0.5.0 or earlier keeps working: compose falls back from
-`ARGUS_DARKROOM_<NAME>` to the short `<NAME>` it used then (`SINGGUARD_URL`, `READ_ONLY`, ...).
+An `.env` written for 0.5.0 or earlier keeps working, except for tokens: compose falls back from
+`ARGUS_DARKROOM_<NAME>` to the short `<NAME>` it used then (`SINGGUARD_URL`, `READ_ONLY`, ...). Move
+`ARGUS_CURATOR_API_TOKEN` and `ARGUS_GPU_BROKER_TOKEN` to `/etc/argus/suite.env`: compose no longer passes them, so
+without them the age check is skipped and the GPU broker refuses every render.
 
 `ARGUS_DARKROOM_DEVMODE=1` adds `POST /purge` (and safelight's purge button), which deletes every record and image. Leave it off anywhere you care about the output.
 
@@ -288,7 +290,8 @@ Each name is read from the environment, then from the suite file: `~/.config/arg
   `NUDENET_URL` now reaches NudeNet (SFW generation becomes available, gated on it), and with `ARGUS_OLLAMA_URL`
   and `OLLAMA_MODEL`, `expand` becomes available.
 
-Under Compose, `.env` may use either name (`ARGUS_CURATOR_URL` is read from the suite file only), and `compose.yaml`
+Under Compose, `.env` may use either name (`ARGUS_CURATOR_URL`, `ARGUS_CURATOR_API_TOKEN` and
+`ARGUS_GPU_BROKER_TOKEN` are read from the suite file only), and `compose.yaml`
 mounts `/etc/argus` read-only with `group_add: ["8120"]`.
 The directory is mounted, not the file, so a rotated `suite.env` reaches a running container and a host without the
 directory still starts. The image runs as its own unprivileged user, so the file must be `root:argus` mode 640
@@ -310,11 +313,17 @@ suite's host-wide names, read by argus-cortex, not `ARGUS_DARKROOM_*`:
 | Variable | Default | |
 |---|---|---|
 | `ARGUS_GPU_BROKER_URL` | | Where iris listens, e.g. `http://<GPU_BROKER_HOST>:8120`. Use an IP: the container does not resolve LAN host names. Set, it selects the broker; unset gates nothing. |
-| `ARGUS_GPU_BROKER_TOKEN` | | The suite's shared caller token (`Authorization: Bearer`). A secret: the host's `.env` only. |
+| `ARGUS_GPU_BROKER_TOKEN` | | The suite's shared caller token (`Authorization: Bearer`). A secret, read from the suite file or the environment. Compose does not pass it from `.env`: put it in `/etc/argus/suite.env`. |
 | `ARGUS_GPU_BROKER_FALLBACK` | `lease` | Used while iris is unreachable, answers 5xx, or has no lease routes yet: `lease` or `none`. |
 | `ARGUS_GPU_LEASE_TIMEOUT_S` | 300 | How long a run waits for its lease. |
 
-The URL and the token are all it takes. The tenant and its kind defaults come from the committed
+The URL and the token are all it takes over https. Over plain `http://`, as in the example, also list the broker's host in
+`ARGUS_PLAIN_HTTP_KEY_HOSTS` (`<GPU_BROKER_HOST>:8120`), unless it is loopback. Otherwise the token is held back, with a
+warning in the log at startup, and every lease uses `ARGUS_GPU_BROKER_FALLBACK` as if iris were down: renders still run,
+but iris neither queues nor places them. That variable is one comma-separated list for every suite token, so add the
+broker to it and keep the hosts already there. A list in `.env` or the environment replaces the suite file's: one that
+leaves out curator's host (such as `host.docker.internal`) holds back curator's token too, and a curator that needs it
+then refuses every age check, so `minor-exposed` cannot fire. The tenant and its kind defaults come from the committed
 [`gpu-tenant.yaml`](gpu-tenant.yaml), which the image ships at `/app/gpu-tenant.yaml` where argus-cortex finds it, and
 the server registers it with iris at startup (and signs off at shutdown), not at its first lease. Registration never
 holds up startup. `ARGUS_GPU_COORDINATOR=lease` (a host-wide lock file) or `none` overrides the choice.
@@ -330,7 +339,8 @@ holds up startup. `ARGUS_GPU_COORDINATOR=lease` (a host-wide lock file) or `none
   reason says so; nothing retries it. A failed expansion lease is `expansion failed: ...` like any failed expansion.
 - **Every ComfyUI is checked.** The output-node check runs once per workflow on each ComfyUI darkroom renders on, the
   prompt is deleted from the history of the ComfyUI that rendered it, and `POST /purge` clears every ComfyUI the
-  broker has sent work to since the server started.
+  broker has ever sent work to. Their URLs are kept in `comfyui-nodes.json` under `OUTPUT_ROOT`, so a restart forgets
+  none; a node that is gone for good makes `comfyui_history` null until its URL is taken out of that file.
 - In the container, the `lease` fallback orders darkroom's own runs only: no lock directory is shared with the host.
 
 Policies are chosen by name (`default`, `adult`, `adult-granular`, `adult-cautious`, `adult-cinematic`); a request cannot carry policy
