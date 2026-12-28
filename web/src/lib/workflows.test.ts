@@ -125,6 +125,37 @@ describe.skipIf(!existsSync(DOCS_DRIFT) && process.env.GITHUB_ACTIONS !== "true"
     }
   });
 
+  // Audit pack-argus-handbook-07bc5635f7: a release tagged on main's merge moves the version, not dev.
+  it("counts a package as moved when dev moved or a newer release than the recorded one is out", () => {
+    const script = readFileSync(DOCS_DRIFT, "utf8").split("- id: compare")[1].split("run: |\n")[1].split("\n\n      - ")[0].replace(/^ {10}/gm, "");
+    const moved = (version: string, newest: string, head = "aaaa") => {
+      const tmp = mkdtempSync(join(tmpdir(), "handbook-drift-tag-"));
+      try {
+        const stub = (name: string, lines: string[]) => {
+          writeFileSync(join(tmp, name), ["#!/bin/sh", ...lines].join("\n"));
+          chmodSync(join(tmp, name), 0o755);
+        };
+        const tab = "\\t";
+        stub("git", [`case "$*" in *--tags*) printf 'x${tab}refs/tags/${newest}\\nx${tab}refs/tags/v0.0.1\\n' ;; *) printf '${head}${tab}refs/heads/dev\\n' ;; esac`]);
+        stub("jq", ['case "$2" in', "  *keys_unsorted*) echo demo ;;", "  *.repo) echo smk762/demo ;;", "  *.commit) echo aaaa ;;", `  *.version) echo "${version}" ;;`, "esac"]);
+        const out = join(tmp, "output");
+        writeFileSync(out, "");
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, GITHUB_OUTPUT: out };
+        const res = spawnSync("bash", ["-e", "-c", script], { cwd: tmp, env, encoding: "utf8" });
+        expect(res.status, res.stderr).toBe(0);
+        return readFileSync(out, "utf8");
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    };
+    expect(moved("0.29.1.dev4+gabc", "v0.29.1")).toBe("moved=demo\n");
+    expect(moved("0.29.0", "v0.29.1")).toBe("moved=demo\n");
+    for (const [version, newest] of [["0.29.1", "v0.29.1"], ["0.29.2.dev4+gabc", "v0.29.1"], ["0.7.0rc2.dev42+gabc", "v0.7.0rc1"]]) {
+      expect(moved(version, newest), `${version} ${newest}`).toBe("moved=\n");
+    }
+    expect(moved("0.29.1", "v0.29.1", "bbbb")).toBe("moved=demo\n");
+  });
+
   // Audit pack-argus-handbook-b5e966a462: never blindly force-push over human commits on chore/docs-sync.
   it("fetches origin/$BRANCH and guards against overwriting human commits or identical docs", () => {
     const text = readFileSync(DOCS_DRIFT, "utf8");
