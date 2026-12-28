@@ -271,11 +271,11 @@ function percentDecoded(text) {
   return Buffer.from(latin1.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))), "latin1");
 }
 
-// The head of a `data:` URI: an optional type, any parameters, and the comma.
-const DATA_URI = /data:(?:([a-z0-9.+-]+)\/([a-z0-9.+-]+))?((?:;[^,;:"'<>]*)*),/gi;
+// The head of a `data:` URI: an optional type (a browser takes a malformed one, `text`, as text), any parameters, and the comma.
+const DATA_URI = /data:(?:[a-z0-9.+-]+(?:\/([a-z0-9.+-]+))?)?((?:;[^,;:"'<>]*)*),/gi;
 
 /**
- * What the `data:` URIs in an SVG's source hold: every base64 image, and every
+ * What the `data:` URIs in an SVG's source hold: every base64 payload and every
  * payload with a percent-escape in it, whatever its type. A percent-encoded
  * payload is read on to the next `data:` URI, not to its closing quote: which
  * quote closes it depends on how it was written, and stopping early would leave
@@ -287,11 +287,10 @@ function embeddedFiles(source) {
   const out = [];
   const heads = [...source.matchAll(DATA_URI)];
   heads.forEach((head, i) => {
-    const [, type = "", subtype = "", params] = head;
+    const [, subtype = "", params] = head;
     const ext = subtype.toLowerCase() === "svg+xml" ? "svg" : subtype.toLowerCase();
     const payload = source.slice(head.index + head[0].length, heads[i + 1]?.index);
     if (/;\s*base64\s*$/i.test(params)) {
-      if (type.toLowerCase() !== "image") return;
       const base64 = percentDecoded(/^[A-Za-z0-9+/=%\s]*/.exec(payload)[0]).toString("latin1");
       out.push({ ext, bytes: Buffer.from(base64.replace(/\s+/g, ""), "base64") });
     } else if (/%[0-9a-f]{2}/i.test(payload)) out.push({ ext, bytes: percentDecoded(payload) });
