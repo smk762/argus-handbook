@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 20
     # On the job, keyed by deploy target; never cancel an in-flight Pages upload.
     concurrency:
-      group: pages-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'prod' || github.event.workflow_run.head_branch || github.ref_name }}
+      group: pages-${{ startsWith(github.ref, 'refs/tags/v') && 'prod' || github.event.workflow_run.head_branch || github.ref_name }}
       cancel-in-progress: false
     defaults:
       run:
@@ -45,9 +45,9 @@ jobs:
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      # Production tag deploys must only publish a commit that has passed CI.
+      # A tag push or a manual run must only publish a commit that has passed CI. A workflow_run starts from a CI pass.
       - id: verify-ci
-        if: steps.plan.outputs.go == 'true' && github.event_name == 'push'
+        if: steps.plan.outputs.go == 'true' && github.event_name != 'workflow_run'
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
@@ -58,7 +58,7 @@ jobs:
           passed=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&status=completed" \
             --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
           if [ "${passed:-0}" -lt 1 ]; then
-            echo "::error::Refusing to deploy tag $REF_NAME: no successful CI workflow run for commit $HEAD_SHA."
+            echo "::error::Refusing to deploy $REF_NAME: no successful CI workflow run for commit $HEAD_SHA."
             exit 1
           fi
 

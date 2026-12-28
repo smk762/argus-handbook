@@ -267,11 +267,46 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
     expect(text).toContain("actions/workflows/ci.yml/runs");
   });
 
+  // Audit packs argus-handbook-ac45a18fc1 and -4374438de2: a manual run can publish too, production included.
+  it("checks for a successful CI run on every event but workflow_run, and refuses a commit without one", () => {
+    const step = readFileSync(DEPLOY, "utf8").split("- id: verify-ci\n")[1].split("\n\n      ")[0];
+    expect(/^ *if: (.*)$/m.exec(step)![1]).toBe("steps.plan.outputs.go == 'true' && github.event_name != 'workflow_run'");
+    const script = step.split("run: |\n")[1].replace(/^ {10}/gm, "");
+    const tmp = mkdtempSync(join(tmpdir(), "handbook-deploy-ci-"));
+    try {
+      const run = (passed: number) => {
+        writeFileSync(join(tmp, "gh"), `#!/bin/sh\necho ${passed}\n`);
+        chmodSync(join(tmp, "gh"), 0o755);
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, REPO: "o/r", HEAD_SHA: "abc", REF_NAME: "dev" };
+        return spawnSync("bash", ["-e", "-c", script], { env, encoding: "utf8" }).status;
+      };
+      expect(run(0)).toBe(1);
+      expect(run(1)).toBe(0);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   // Audit pack-argus-handbook-c289c01776: never cancel an in-flight Pages deploy, and key concurrency by target.
   it("sets cancel-in-progress to false and does not key concurrency solely on github.ref", () => {
     const text = readFileSync(DEPLOY, "utf8");
     expect(text).toContain("cancel-in-progress: false");
     expect(text).not.toContain("group: pages-${{ github.ref }}\n");
+  });
+
+  // Audit pack-argus-handbook-3888a43045: a manual run on a release tag deploys production too, so it has to wait its turn.
+  it("puts every run on a v* tag in the production group, however it was started", () => {
+    const group = /^ *group: pages-\$\{\{ (.*) \}\}$/m.exec(readFileSync(DEPLOY, "utf8"))![1];
+    // The expression's operators mean the same in JavaScript.
+    const groupOf = (event_name: string, ref: string, head_branch?: string) =>
+      new Function("github", "startsWith", `return ${group}`)(
+        { event_name, ref, ref_name: ref.replace(/^refs\/(tags|heads)\//, ""), event: { workflow_run: { head_branch } } },
+        (text: string, prefix: string) => text.startsWith(prefix),
+      );
+    expect(groupOf("push", "refs/tags/v1.2.0")).toBe("prod");
+    expect(groupOf("workflow_dispatch", "refs/tags/v1.2.0")).toBe("prod");
+    expect(groupOf("workflow_dispatch", "refs/heads/dev")).toBe("dev");
+    expect(groupOf("workflow_run", "refs/heads/dev", "dev")).toBe("dev");
   });
 
   // Audit pack-argus-handbook-95736c11c9: a late CI run for an older dev commit must not replace a newer one on staging.
