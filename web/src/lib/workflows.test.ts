@@ -287,6 +287,36 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
     }
   });
 
+  // Audit pack-argus-handbook-79258205b7: a pull request's green run is of a commit nobody has merged.
+  it("counts only a CI run on a push to dev or main", () => {
+    const step = readFileSync(DEPLOY, "utf8").split("- id: verify-ci\n")[1].split("\n\n      ")[0];
+    const script = step.split("run: |\n")[1].replace(/^ {10}/gm, "");
+    const tmp = mkdtempSync(join(tmpdir(), "handbook-deploy-event-"));
+    try {
+      // Stands in for GitHub: one green run, which the query's event and branch filters keep or drop.
+      const run = (event: string, branch: string) => {
+        writeFileSync(
+          join(tmp, "gh"),
+          [
+            "#!/bin/sh",
+            `case "$2" in *event=*) case "$2" in *"event=${event}&"*) ;; *) echo 0; exit ;; esac ;; esac`,
+            `case "$2" in *branch=*) case "$2" in *"branch=${branch}") ;; *) echo 0; exit ;; esac ;; esac`,
+            "echo 1",
+          ].join("\n"),
+        );
+        chmodSync(join(tmp, "gh"), 0o755);
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, REPO: "o/r", HEAD_SHA: "abc", REF_NAME: "v1.2.0" };
+        return spawnSync("bash", ["-e", "-c", script], { env, encoding: "utf8" }).status;
+      };
+      expect(run("push", "dev")).toBe(0);
+      expect(run("push", "main")).toBe(0);
+      expect(run("pull_request", "fix/x")).toBe(1);
+      expect(run("pull_request", "dev")).toBe(1); // a fork's branch can be called dev
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   // Audit pack-argus-handbook-c289c01776: never cancel an in-flight Pages deploy, and key concurrency by target.
   it("sets cancel-in-progress to false and does not key concurrency solely on github.ref", () => {
     const text = readFileSync(DEPLOY, "utf8");
@@ -368,11 +398,32 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
 });
 
 describe.skipIf(!existsSync(join(WORKFLOWS, "branch-rules.yml")) && process.env.GITHUB_ACTIONS !== "true")("branch-rules.yml", () => {
-  it("refuses a push to main that is not an ancestor of dev", () => {
+  it("checks every push to main for being an ancestor of dev", () => {
     const text = readFileSync(join(WORKFLOWS, "branch-rules.yml"), "utf8");
     expect(text).toContain("main-ancestor:");
     expect(text).toContain("git merge-base --is-ancestor origin/main origin/dev");
     expect(text).toContain("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+  });
+
+  // Audit pack-argus-handbook-2b128032ca: the job runs on the push event, so it can't refuse anything.
+  it("says the push has landed when main is not an ancestor of dev", () => {
+    const step = readFileSync(join(WORKFLOWS, "branch-rules.yml"), "utf8").split("      - name: ").at(-1)!;
+    expect(step).not.toMatch(/refuse/i);
+    const script = step.split("run: |\n")[1].replace(/^ {10}/gm, "");
+    const tmp = mkdtempSync(join(tmpdir(), "handbook-main-ancestor-"));
+    try {
+      const run = (status: number) => {
+        writeFileSync(join(tmp, "git"), `#!/bin/sh\nexit ${status}\n`);
+        chmodSync(join(tmp, "git"), 0o755);
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}` };
+        return spawnSync("bash", ["-e", "-c", script], { env, encoding: "utf8" });
+      };
+      expect(run(0).status).toBe(0);
+      expect(run(1).status).toBe(1);
+      expect(run(1).stdout).toContain("already landed");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
 

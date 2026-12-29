@@ -77,6 +77,7 @@ jobs:
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       # A tag push or a manual run must only publish a commit that has passed CI. A workflow_run starts from a CI pass.
+      # Only a pass on a push to dev or main counts: a pull request's run is of a commit nobody has merged.
       - id: verify-ci
         if: steps.plan.outputs.go == 'true' && github.event_name != 'workflow_run'
         working-directory: .
@@ -86,12 +87,13 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          passed=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&status=completed" \
-            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
-          if [ "${passed:-0}" -lt 1 ]; then
-            echo "::error::Refusing to deploy $REF_NAME: no successful CI workflow run for commit $HEAD_SHA."
-            exit 1
-          fi
+          for branch in dev main; do
+            passed=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&status=completed&event=push&branch=$branch" \
+              --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
+            [ "${passed:-0}" -lt 1 ] || exit 0
+          done
+          echo "::error::Refusing to deploy $REF_NAME: no successful CI workflow run on a push to dev or main for commit $HEAD_SHA."
+          exit 1
 
       # Recheck after waiting for the concurrency slot: a newer commit may have become the tip meanwhile.
       - id: tip
