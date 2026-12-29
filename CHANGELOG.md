@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Trainers page's `docker run` works with current forge: it passes `ARGUS_FORGE_API_TOKEN`, which forge needs for every write, and no longer mounts a Hugging Face cache where forge doesn't look.
 - A late staging deploy of an older `dev` commit no longer takes the pending slot of the tip's deploy and then skips itself.
+- A deploy from a tag or by hand needs a CI pass on a push to `dev` or `main`; a pull request's run no longer counts.
 - The docs drift job opens a pull request when the sync branch already holds the docs and none is open.
 - The invariants citation test matches Bombadil exports, scripts cited with arguments, vendored scripts, the spec file, plural job citations, and job ids.
 

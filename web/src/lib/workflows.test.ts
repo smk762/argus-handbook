@@ -287,6 +287,36 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
     }
   });
 
+  // Audit pack-argus-handbook-79258205b7: a pull request's green run is of a commit nobody has merged.
+  it("counts only a CI run on a push to dev or main", () => {
+    const step = readFileSync(DEPLOY, "utf8").split("- id: verify-ci\n")[1].split("\n\n      ")[0];
+    const script = step.split("run: |\n")[1].replace(/^ {10}/gm, "");
+    const tmp = mkdtempSync(join(tmpdir(), "handbook-deploy-event-"));
+    try {
+      // Stands in for GitHub: one green run, which the query's event and branch filters keep or drop.
+      const run = (event: string, branch: string) => {
+        writeFileSync(
+          join(tmp, "gh"),
+          [
+            "#!/bin/sh",
+            `case "$2" in *event=*) case "$2" in *"event=${event}&"*) ;; *) echo 0; exit ;; esac ;; esac`,
+            `case "$2" in *branch=*) case "$2" in *"branch=${branch}") ;; *) echo 0; exit ;; esac ;; esac`,
+            "echo 1",
+          ].join("\n"),
+        );
+        chmodSync(join(tmp, "gh"), 0o755);
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}`, REPO: "o/r", HEAD_SHA: "abc", REF_NAME: "v1.2.0" };
+        return spawnSync("bash", ["-e", "-c", script], { env, encoding: "utf8" }).status;
+      };
+      expect(run("push", "dev")).toBe(0);
+      expect(run("push", "main")).toBe(0);
+      expect(run("pull_request", "fix/x")).toBe(1);
+      expect(run("pull_request", "dev")).toBe(1); // a fork's branch can be called dev
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   // Audit pack-argus-handbook-c289c01776: never cancel an in-flight Pages deploy, and key concurrency by target.
   it("sets cancel-in-progress to false and does not key concurrency solely on github.ref", () => {
     const text = readFileSync(DEPLOY, "utf8");
