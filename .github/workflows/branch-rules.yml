@@ -4,6 +4,8 @@ name: Branch rules
 # dev at their merge base, so a release merge commit on main passes and a hotfix on main does not. A push to main
 # itself is otherwise unchecked there, because that commit is the release merge. This repo's "Branches" also requires
 # that push to be a fast-forward, so main stays an ancestor of dev: the job below checks that on every push to main.
+# It runs once the push has landed, so it is an alarm, not a block. What blocks a push is the ruleset on main, which
+# lets only admins update it and refuses a force-push; no ruleset can ask for an ancestor of dev.
 
 on:
   pull_request:
@@ -32,10 +34,10 @@ jobs:
           git fetch --no-tags origin \
             +refs/heads/dev:refs/remotes/origin/dev \
             +refs/heads/main:refs/remotes/origin/main
-      - name: Refuse a main that is not an ancestor of dev
+      - name: Report a main that is not an ancestor of dev
         run: |
           set -eu
           if ! git merge-base --is-ancestor origin/main origin/dev; then
-            echo "::error::main is not an ancestor of dev. CLAUDE.md Branches requires a fast-forward of main to dev."
+            echo "::error::The push to main has already landed, and main is not an ancestor of dev. CLAUDE.md Branches allows only a fast-forward of main to dev, so a maintainer has to put main right."
             exit 1
           fi

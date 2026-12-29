@@ -398,11 +398,32 @@ describe.skipIf(!existsSync(DEPLOY) && process.env.GITHUB_ACTIONS !== "true")("d
 });
 
 describe.skipIf(!existsSync(join(WORKFLOWS, "branch-rules.yml")) && process.env.GITHUB_ACTIONS !== "true")("branch-rules.yml", () => {
-  it("refuses a push to main that is not an ancestor of dev", () => {
+  it("checks every push to main for being an ancestor of dev", () => {
     const text = readFileSync(join(WORKFLOWS, "branch-rules.yml"), "utf8");
     expect(text).toContain("main-ancestor:");
     expect(text).toContain("git merge-base --is-ancestor origin/main origin/dev");
     expect(text).toContain("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+  });
+
+  // Audit pack-argus-handbook-2b128032ca: the job runs on the push event, so it can't refuse anything.
+  it("says the push has landed when main is not an ancestor of dev", () => {
+    const step = readFileSync(join(WORKFLOWS, "branch-rules.yml"), "utf8").split("      - name: ").at(-1)!;
+    expect(step).not.toMatch(/refuse/i);
+    const script = step.split("run: |\n")[1].replace(/^ {10}/gm, "");
+    const tmp = mkdtempSync(join(tmpdir(), "handbook-main-ancestor-"));
+    try {
+      const run = (status: number) => {
+        writeFileSync(join(tmp, "git"), `#!/bin/sh\nexit ${status}\n`);
+        chmodSync(join(tmp, "git"), 0o755);
+        const env = { ...process.env, PATH: `${tmp}${delimiter}${process.env.PATH}` };
+        return spawnSync("bash", ["-e", "-c", script], { env, encoding: "utf8" });
+      };
+      expect(run(0).status).toBe(0);
+      expect(run(1).status).toBe(1);
+      expect(run(1).stdout).toContain("already landed");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
 
