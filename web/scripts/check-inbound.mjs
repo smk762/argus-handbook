@@ -6,11 +6,11 @@
 //
 //   node scripts/check-inbound.mjs [out-dir]   (npm run check:inbound)
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const OUT = join(ROOT, process.argv[2] ?? "out");
+const OUT = resolve(ROOT, process.argv[2] ?? "out");
 const { links } = JSON.parse(readFileSync(join(ROOT, "schema/inbound.json"), "utf8"));
 
 const pages = new Map();
