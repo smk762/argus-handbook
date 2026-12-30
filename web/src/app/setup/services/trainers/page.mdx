@@ -17,7 +17,7 @@ The quickest way is forge's training image, which ships kohya sd-scripts at
 `/opt/sd-scripts`:
 
 ```bash
-docker run --rm --init --gpus all --shm-size=8g \
+docker run --rm --gpus all --shm-size=8g \
   -e ARGUS_FORGE_READONLY=0 -e ARGUS_FORGE_API_TOKEN \
   -p 127.0.0.1:8103:8103 -v <export-dir>:/data/out \
   ghcr.io/smk762/argus-forge:latest-train
@@ -27,6 +27,10 @@ Set `ARGUS_FORGE_API_TOKEN` in your shell first: forge refuses every write
 without it. An armed `POST /run` executes a forged script, so treat the token
 as shell access on the host, and keep the port on loopback or a trusted
 network.
+
+Don't add `--init` (or `init: true` in compose). Since forge 0.6.0 the image
+starts its own init, which training code can't read. Docker's init would hold
+the token where training code can read it.
 
 The base checkpoint downloads from Hugging Face on first run. To keep it across
 containers, mount a volume at `.cache/huggingface` in the container's `forge`

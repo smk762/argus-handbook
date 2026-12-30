@@ -883,8 +883,8 @@
       "package": "argus-forge",
       "repo": "smk762/argus-forge",
       "branch": "dev",
-      "commit": "e383833328a5b9c579e21522cdedfc09852bc9d5",
-      "version": "0.5.2.dev15+ge383833",
+      "commit": "1a314b73e707322ecadf3dcecb508d2e61f59a34",
+      "version": "0.6.1.dev2+g1a314b7",
       "pages": [
         {
           "file": "README.md",
@@ -1027,13 +1027,25 @@
             "supersedes": [],
             "supersededBy": []
           }
+        },
+        {
+          "file": "docs/adr/0012-hide-forges-environment-from-the-trainer-without-a-second-user.md",
+          "slug": "adr/0012-hide-forges-environment-from-the-trainer-without-a-second-user",
+          "title": "0012. Hide forge's environment from the trainer without a second user",
+          "adr": {
+            "number": 12,
+            "status": "proposed",
+            "date": "2026-12-30",
+            "supersedes": [],
+            "supersededBy": []
+          }
         }
       ],
       "held": [],
       "files": {
-        "src/content/packages/forge/docs/adr/0001-fence-server-paths-to-the-export-root-leave-the-cli-unconstrained.md": "c76ba94d6e682f95facb4b9f839b26883a902afad12cae71054d74f3d9a89290",
+        "src/content/packages/forge/docs/adr/0001-fence-server-paths-to-the-export-root-leave-the-cli-unconstrained.md": "cb74244f3075a543c4a6dba62d6ba9fbef4013cc2e33af2b5a1d25fbb9b4afd2",
         "src/content/packages/forge/docs/adr/0002-demo-safe-mode-refuses-run-before-validating-and-fails-safe.md": "5b7daa6166f84fa9e9f3a01e09cf06e1f9d417781d2e84eab77554fca0e3afb6",
-        "src/content/packages/forge/docs/adr/0003-give-the-trainer-an-allowlisted-env-and-never-the-suite-tokens.md": "cf89ad5535419f6dcd130378474a7d1ce6e31c6c218b88011b988345a447bee7",
+        "src/content/packages/forge/docs/adr/0003-give-the-trainer-an-allowlisted-env-and-never-the-suite-tokens.md": "4858ff0afef60a81ca306a7416da5ba1cb30627593d11e265e5cba4b4b8f12f7",
         "src/content/packages/forge/docs/adr/0004-give-kohya-one-subset-per-image-directory.md": "af8d079b6470ccf80fc3bf2381688b030d9dc75a6269753f272191efdf400197",
         "src/content/packages/forge/docs/adr/0005-leave-an-image-uncaptioned-on-a-basename-collision.md": "2fffbe8f8c57415efc888864437bde2d1985a95f2ca64f3df594d47cab696ff3",
         "src/content/packages/forge/docs/adr/0006-keep-runs-in-a-server-side-registry-that-survives-restarts.md": "4fb36883411e0a1184740645c17d606c92b04b8e46fd30caa0f308604cf3a35b",
@@ -1041,9 +1053,10 @@
         "src/content/packages/forge/docs/adr/0008-keep-studio-parity-through-a-committed-fixture.md": "0b45ad60474a3b67a2c65a3109bf71e137e6f299b6d17b1cf383806781c5082f",
         "src/content/packages/forge/docs/adr/0009-read-pose-dominance-from-curators-manifest-only.md": "15ff83d9b9137ef7111dba9c6607f4a2bd307a6941b76575d592d36f6c11818f",
         "src/content/packages/forge/docs/adr/0010-bind-loopback-by-default-and-make-every-interface-an-opt-in.md": "83770515a25559c031ab1df89ece9ace3ae16be92e68f3e1418562d4e79c9ae1",
-        "src/content/packages/forge/docs/adr/0011-require-a-service-token-for-every-write-route-off-loopback.md": "4c1a9c1e4b3c7c40ab9ede2bf2baa90176784a4debc3b3be09efd1d7936c1829",
-        "src/content/packages/forge/docs/adr/README.md": "eca5f7220901a22284d75a3311274d3e42d79a5f4b770f31858fe988b34250e8",
-        "src/content/packages/forge/README.md": "7fe10206562245159b3003d33e26adc38677c53d949617d3d20c6393eeeda3ee"
+        "src/content/packages/forge/docs/adr/0011-require-a-service-token-for-every-write-route-off-loopback.md": "abfa5c880ba54c2df4a274ca568dcf1da61efc895dbe30dbaf6962e315a467bc",
+        "src/content/packages/forge/docs/adr/0012-hide-forges-environment-from-the-trainer-without-a-second-user.md": "a1db610b4f05d4cb307901b38ce9f058236cc3d5b9382925f8cf30bf69d78757",
+        "src/content/packages/forge/docs/adr/README.md": "a05e95055e14e114c60180fa83a304ce1fcac4303ab045fbcdfbefff45ab8c5a",
+        "src/content/packages/forge/README.md": "1d8adf32db0cd6bc93b50f91af59480f6f51cb28004cac87a3cadba7171d11f0"
       }
     },
     "proof": {
