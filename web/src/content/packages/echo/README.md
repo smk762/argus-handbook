@@ -100,7 +100,7 @@ curl -s localhost:8140/synthesise/stream -H 'content-type: application/json' \
 Generated WAVs and clones go to S3 (MinIO or any S3-compatible store): set `S3_ENDPOINT_URL` and the credentials
 in `.env`. Each engine has **its own bucket** (`voice-miso`, `voice-xtts`, `voice-qwen` by default), because all
 three store clones under the same keys in different formats. Create the buckets before first use. Miso can store
-on local disk instead (`MISO_STORAGE_BACKEND=local`, the default) and serves those files itself. Grok keeps no
+on local disk instead (`ARGUS_ECHO_MISO_STORAGE_BACKEND=local`, the default) and serves those files itself. Grok keeps no
 clones (xAI stores its custom voices) and keeps its WAVs on local disk for a day by default.
 
 ## Security
@@ -112,9 +112,9 @@ other consumers get `404` from an owned clone's download, replace and delete, an
 broker from other machines over https (`https://<service>.smk.dog`-style), never plain http.
 Generated audio is served without a token too: Miso's local store and Grok answer a `GET` on a generated file's
 URL for anyone who has it. The URL carries a random name, and Miso serves generated audio only, never a clone's files.
-A Wyoming bridge has no authentication either: one given a consumer's token (`WYOMING_XTTS_TOKEN`, `WYOMING_MISO_TOKEN`,
-`WYOMING_QWEN_TOKEN`) lets whoever reaches its port speak in that consumer's clones, and the Grok one always holds a consumer's token, so whoever reaches its port
-can spend your xAI credit, up to `GROK_DAILY_CHARS` a day ([docs/grok.md](docs/grok.md)).
+A Wyoming bridge has no authentication either: one given a consumer's token (`ARGUS_ECHO_WYOMING_XTTS_TOKEN`, `ARGUS_ECHO_WYOMING_MISO_TOKEN`,
+`ARGUS_ECHO_WYOMING_QWEN_TOKEN`) lets whoever reaches its port speak in that consumer's clones, and the Grok one always holds a consumer's token, so whoever reaches its port
+can spend your xAI credit, up to `ARGUS_ECHO_GROK_DAILY_CHARS` a day ([docs/grok.md](docs/grok.md)).
 Clone a real person's voice only with their consent. Details: [docs/api.md#security](docs/api.md#security).
 
 ## Documentation

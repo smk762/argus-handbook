@@ -20,7 +20,7 @@ and keeps the record. Its demo UI is `argus-safelight`. Part of the
 ```
 safelight :3000 ──▶ argus-darkroom :8106 ──▶ ComfyUI :8188
                      record store            Ollama :11434 (optional)
-                     output root             SingGuard :9150
+                     output root             SingGuard :8134
                                              NudeNet
 ```
 
@@ -66,7 +66,7 @@ You need the services darkroom reaches by URL:
   `DarkroomLoadImageBase64` and `DarkroomLoadMaskBase64` nodes (below).
 - **argus-puppet**, optional, for [pose input](#pose-input): it reads a pose photo's keypoints, and draws the
   skeleton of a pose from a photo or from keypoints.
-- **SingGuard** (agent-composer's `/api/guard/check`). **Required**: darkroom never runs unguarded, and with no
+- **SingGuard** (argus-retina's `/api/guard/check`). **Required**: darkroom never runs unguarded, and with no
   SingGuard URL (`ARGUS_DARKROOM_SINGGUARD_URL`, or the suite-wide `ARGUS_SINGGUARD_URL`) nothing is generated: the
   server starts closed (see [Without SingGuard](#without-singguard)) and the CLI exits 1.
 - **NudeNet**. Without it, SFW generation is unavailable (HTTP 400) because every SFW output would be omitted.
@@ -99,7 +99,7 @@ without them the age check is skipped and the GPU broker refuses every render.
 
 ```bash
 uv pip install "argus-darkroom[server,cli]"
-export ARGUS_DARKROOM_SINGGUARD_URL=http://localhost:9150
+export ARGUS_DARKROOM_SINGGUARD_URL=http://localhost:8134
 export ARGUS_DARKROOM_MODELS_ROOT=/path/to/ComfyUI/models
 export ARGUS_DARKROOM_WORKFLOW=examples/workflows   # a directory: one template per family and LoRA count
 argus-darkroom serve            # 127.0.0.1:8106
@@ -248,6 +248,7 @@ by every Argus service on the host (see [Shared settings](#shared-settings-the-s
 | `DEFAULT_CHECKPOINT` | `sdxl` | The checkpoint a form starts on: an exact name, or a folder under `checkpoints/` for the first model in it. When nothing matches, `/models` reports null. |
 | `WORKFLOW` | | A template file, used for every checkpoint, or a directory of them chosen per request (see [Workflow templates](#workflow-templates)). The image defaults to `/app/examples/workflows`. |
 | `CORS_ORIGINS` | `localhost` and `127.0.0.1` on ports 3000 and 3097 | May read and write. `*` allows reads only. Compose defaults to port 3000 only. |
+| `TRUSTED_HOSTS` | | DNS names callers reach darkroom by, comma separated, without a port. IP addresses, `localhost` and `host.docker.internal` always work; any other name gets a 403, reads included. |
 | `DEVMODE` | off | Adds `POST /purge` and `POST /purge/{id}`. |
 | `READ_ONLY` | off | Answers 403 to every write from every origin: `POST /preflight`, `POST /generate/stream`, `POST /depth/{id}`, `DELETE /record/{id}` and both purges. Records, images and depth maps stay readable. |
 
@@ -404,6 +405,10 @@ silent fall back to the unexpanded prompt.
 | `POST /purge/{id}` | the same body: deletes one record and its image; only with `DEVMODE` |
 
 Writes are refused from origins that are not in `CORS_ORIGINS`.
+
+Every request, reads included, is answered with 403 `{"detail": "untrusted Host"}` when its `Host` is a DNS name that is
+not in `TRUSTED_HOSTS`. Without that, a web page could point a name of its own at your machine and read your images. A
+request body over 68 MiB, room for three input images at their limit, is a 413.
 
 ### Without SingGuard
 

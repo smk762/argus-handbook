@@ -136,10 +136,10 @@ keypoints with their own `params` and never read the stored ones.
 | Status | When |
 |---|---|
 | 200 | Posed. An image with nobody in it is still 200, with `people: []` and `primary: null` |
-| 400 | The body is empty; the multipart form has no file; `face` is not four finite numbers with `w, h > 0`; `name` is not a plain file name; `X-Argus-Priority` is not a priority class; the image could not be decoded |
+| 400 | The body is empty; the multipart form has no file; `face` is not four finite numbers with `w, h > 0`; `name` is not a plain file name; `X-Argus-Priority` is not a priority class; the image is truncated or corrupt past its header (could not be decoded) |
 | 408 | The body did not arrive within `ARGUS_PUPPET_BODY_TIMEOUT_S` (default 60 s) |
 | 413 | The image is larger than `ARGUS_PUPPET_MAX_UPLOAD_BYTES` (default 50 MiB) or `ARGUS_PUPPET_MAX_PIXELS` (default 40,000,000 pixels) |
-| 415 | The content type is neither raw nor multipart, or the bytes are not an image |
+| 415 | The content type is neither raw nor multipart, or the bytes are not a recognised image format |
 | 503 | Busy (see [concurrency](#concurrency-and-503)), a model is missing or does not verify, ONNX Runtime is not installed, or the GPU lease was not granted |
 
 ### `POST /pose/scan`
@@ -155,7 +155,7 @@ that changes files.
 |---|---|---|
 | `path` | required | A folder, or one image, relative to `ARGUS_PUPPET_DATA_ROOT` |
 | `recursive` | `false` | Include subfolders |
-| `overwrite` | `false` | Re-pose images that already have a sidecar |
+| `overwrite` | `false` | Re-pose every image, including those whose sidecar still matches them |
 
 ```bash
 curl -s -X POST -H 'content-type: application/json' \
@@ -167,12 +167,12 @@ and one `ImageOutcome` per image. Images are `.jpg`, `.jpeg`, `.png` and `.webp`
 
 | Outcome reason | Status | Why |
 |---|---|---|
-| `exists` | skipped | A sidecar is already there, `overwrite` is false, and its `image_sha256` still matches the image (a sidecar that cannot be checked is kept too). An older sidecar (a wire 1.0 one, without `labels`) is kept as it is too: pass `overwrite` to re-pose it |
+| `exists` | skipped | A sidecar is already there, `overwrite` is false, and its `image_sha256` still matches the image (a sidecar that cannot be checked is kept too; an image now over the byte cap is `too_large` instead). An older sidecar (a wire 1.0 one, without `labels`) is kept the same way: pass `overwrite` to re-pose it |
 | `sidecar_collision` | skipped | Two images share a stem (`a.jpg`, `a.png`) and so a sidecar; only the first in sorted order is posed |
-| `max_images` | skipped | The run reached `ARGUS_PUPPET_MAX_SCAN_IMAGES` (default 2000) images; `truncated` is true. Call again to continue: posed images are then skipped as `exists` |
+| `max_images` | skipped | The run reached `ARGUS_PUPPET_MAX_SCAN_IMAGES` (default 2000) images; `truncated` is true. Call again to continue: posed images are then skipped as `exists`. An image that fails before it is posed (`unreadable`, `too_large`, a folder that is not writable) does not count |
 | `outside_root` | skipped | The image resolves outside the data root (a symlink) |
 | `unreadable` | failed | The file could not be read or decoded |
-| `too_large` | failed | Over the byte or pixel cap |
+| `too_large` | failed | Over the byte or pixel cap. A sidecar from an earlier run is left as it is |
 | `unwritable` | failed | The sidecar could not be written: its folder is not writable (the image is then not posed), or the write failed (a directory in its place, a full disk) |
 
 A failed image never stops the run. A missing model or a refused GPU lease does (503).
@@ -338,8 +338,8 @@ curl -s -X POST -H 'content-type: image/jpeg' --data-binary @photo.jpg -o photo.
 | Status | When |
 |---|---|
 | 200 | `image/png` |
-| 400 | A query parameter is wrong (the answer names it and never repeats its value), the body is empty, or the image could not be decoded |
-| 408, 413, 415, 503 | As for `/pose`; also 413 when the canvas is over `ARGUS_PUPPET_MAX_PIXELS` |
+| 400 | A query parameter is wrong (the answer names it and never repeats its value), the body is empty, or the image is truncated or corrupt past its header (could not be decoded) |
+| 408, 413, 415, 503 | As for `/pose` (415 when the content type is unsupported or the bytes are not a recognised image format); also 413 when the canvas is over `ARGUS_PUPPET_MAX_PIXELS` |
 | 422 | Nobody was found in the image (or no primary subject with `primary_only`): a black control image would steer a generator towards nothing, so none is sent. Also `width` or `height` out of range |
 
 ### `POST /adherence`
@@ -365,8 +365,10 @@ from) and the pose `/pose` found in the generated image:
               "close": false, "mirrored": true, "unusable_reason": null}]}
 ```
 
-How the people are matched, what the distance is and what the default threshold means are in
-[conditioning.md](conditioning.md#checking-the-result-pose-adherence).
+`distance` is always the as-posed (unmirrored) distance and `adheres` compares as posed, never counting a mirror image
+as adhering (ADR-0005): in the example above, `mirrored: true` and `mirrored_distance: 0.0` explain why the pose
+failed (`distance: 0.41 > 0.25`, `adheres: false`). How the people are matched, what the distance is and what the
+default threshold means are in [conditioning.md](conditioning.md#checking-the-result-pose-adherence).
 
 | Status | When |
 |---|---|

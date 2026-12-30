@@ -155,8 +155,8 @@ For a pinned install ([a release you have looked at](#a-release-you-have-looked-
 same release tag as the new `VRAMSTOKER_TAG` in `.env` so the file matches the image you reviewed:
 
 ```bash
-TAG=v0.8.0  # match VRAMSTOKER_TAG in .env (without the leading v)
-curl -fsSLO "https://raw.githubusercontent.com/smk762/vramstoker/$TAG/deploy/standalone/compose.yaml"
+V=0.8.0  # match VRAMSTOKER_TAG in .env (bare version, no leading v)
+curl -fsSLO "https://raw.githubusercontent.com/smk762/vramstoker/v$V/deploy/standalone/compose.yaml"
 docker compose pull && docker compose up -d
 ```
 
@@ -278,13 +278,17 @@ a bare `docker compose up -d`: it would also start the agent, which needs a GPU.
    ```
 
    Anyone on your network can then read the dashboard. These broker reads need no token: `GET /health`, `GET /nodes`,
-   `GET /residents`, `GET /services`, `GET /leases`, `GET /queue`, `GET /events`, `GET /directory`, `GET /directory/sd`,
-   `GET /metrics` and the dashboard's files. `GET /directory` lists labelled containers and peer addresses, and
-   `GET /directory/sd` does too. Configuration (`GET /config`, `GET /policy`, `GET /registry`, `GET /tenants`) needs the
-   caller token, or the operator token. Container listings need a token too: Docker's `GET /containers/json` is the
-   agent's socket, not this port, and that inventory leaves `GET /snapshot` only with the broker→agent token. This
-   bind does not publish the local agent. Changing anything still needs a token, sent over plain HTTP: do this only
-   on a network you trust, or put a TLS proxy in front.
+   `GET /residents`, `GET /services`, `GET /leases`, `GET /queue`, `GET /events`, `GET /directory`,
+   `GET /directory/sd`, `GET /metrics` and the dashboard's files. `GET /directory` lists labelled containers and
+   peer addresses: each one's peer and service name, GPU host, container name, whether it runs, its URL and health
+   path, and what its health route last said (status, version, wire versions, capabilities, dependency checks and
+   errors). `GET /directory/sd` gives each reachable one's address, peer, service, host, container and health path.
+   That is a map of what you run and where. vramstoker has no setting that asks a token for it, so if not everyone on
+   the network should see it, let only chosen addresses reach the port with a firewall. Configuration (`GET /config`,
+   `GET /policy`, `GET /registry`, `GET /tenants`) needs the caller token, or the operator token. Container listings
+   need a token too: Docker's `GET /containers/json` is the agent's socket, not this port, and that inventory leaves
+   `GET /snapshot` only with the broker→agent token. This bind does not publish the local agent. Changing anything
+   still needs a token, sent over plain HTTP: do this only on a network you trust, or put a TLS proxy in front.
 
 4. Open the dashboard's **Connect** tab, press **Add a GPU host**, and run the command it gives you on the GPU
    machine. It asks for the operator token: `docker compose exec broker vramstoker token --operator`. That token,

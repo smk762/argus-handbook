@@ -34,13 +34,13 @@ atlas pins the checkpoint and LoRA by SHA256, so `$ATLAS_MODELS_HOST` must be **
 The packaged templates name a placeholder ControlNet, `diffusers_xl_depth_full.safetensors`. ComfyUI rejects it with `value_not_in_list` unless you have that file, so render a copy and edit its `ControlNetLoader` node:
 
 ```bash
-for t in EXAMPLE_TEMPLATE_COMPOSITE EXAMPLE_TEMPLATE_SEAM_NOLORA; do
+for t in EXAMPLE_TEMPLATE_COMPOSITE EXAMPLE_TEMPLATE_SEAM_NOLORA EXAMPLE_TEMPLATE; do
   docker compose run --rm atlas python -c \
     "import argus_atlas.backends.workflow as w, json; print(json.dumps(w.example_template(w.$t), indent=2))"
 done
 ```
 
-Save the first output as `$ATLAS_RECIPES_HOST/atlas-composite.json` and the second as `$ATLAS_RECIPES_HOST/atlas-seam-nolora.json`, then in both:
+Save the three outputs as `$ATLAS_RECIPES_HOST/atlas-composite.json`, `$ATLAS_RECIPES_HOST/atlas-seam-nolora.json`, and `$ATLAS_RECIPES_HOST/atlas-lora.json`, then patch all three:
 
 ```bash
 sed -i 's|diffusers_xl_depth_full.safetensors|controlnet-union-sdxl/diffusion_pytorch_model_promax.safetensors|' \
@@ -79,7 +79,7 @@ For a coast, add `--sea-level 0` to `controls`: OSM has no ocean polygons, and G
 
 - `fantasy.tif` exists and `inspect` shows `aligned=True` with the checkpoint SHA256. If the gate failed, there is a `fantasy.png` and no GeoTIFF; see the README's *When it fails*.
 - Drape it: `docker compose up -d serve` with `ARGUS_ATLAS_CORS_ORIGINS='http://localhost:8106,http://127.0.0.1:8106'`, serve `examples/` with any static server (`python3 -m http.server 8106 --bind 127.0.0.1 --directory examples`), and open `http://localhost:8106/viewer.html?server=http://localhost:8105&job=garda`. Slide the opacity: coastline and ridges must line up with the basemap. `flow.html?server=...` runs the whole flow from the browser when the server has `ARGUS_ATLAS_ALLOW_BAKE=1` and `ARGUS_ATLAS_ALLOW_OSM=1`, with `$ATLAS_DEM_HOST` writable (`POST /osm` writes under `/data/dem/osm/`).
-- **Those two flags have no login behind them.** Anyone who can reach port 8105 can then spend your GPU time and write to the DEM volume. Compose publishes the port as `127.0.0.1:8105:8105`; leave `ATLAS_BIND` at `127.0.0.1`. To use the page from another machine, tunnel both ports instead: `ssh -L 8105:127.0.0.1:8105 -L 8106:127.0.0.1:8106 <GPU_HOST>`.
+- **Those two flags have no login behind them.** Anyone who can reach port 8105 can then spend your GPU time and write to the DEM volume, and browser-originated cross-site requests from any tab you visit can reach `127.0.0.1:8105` even when it is bound to loopback. The server enforces strict `Origin`/`Host` checks on write endpoints (`POST /bake/stream`, `POST /osm`, `POST /controls`) so only origins listed in `ARGUS_ATLAS_CORS_ORIGINS` may write, but you should still keep `ARGUS_ATLAS_ALLOW_BAKE=1` and `ARGUS_ATLAS_ALLOW_OSM=1` enabled only while actively running `flow.html` and never list untrusted origins. Compose publishes the port as `127.0.0.1:8105:8105`; leave `ATLAS_BIND` at `127.0.0.1`. To use the page from another machine, tunnel both ports instead: `ssh -L 8105:127.0.0.1:8105 -L 8106:127.0.0.1:8106 <GPU_HOST>`.
 
   ![flow.html after a bake: OSM layers, controls, bake log and the drape](https://raw.githubusercontent.com/smk762/argus-atlas/main/docs/img/flow-sirmione.jpg)
 - Every output carries its request: `exiftool fantasy.png` (ImageDescription), `gdalinfo fantasy.tif` (`TIFFTAG_IMAGEDESCRIPTION`), and the `argus_bake` key in the PMTiles metadata.
@@ -118,4 +118,4 @@ rsync -av ./models/loras/ <GPU_HOST>:<GPU_HOST_MODELS_DIR>/loras/
 
 `<GPU_HOST_MODELS_DIR>` is the path `ATLAS_MODELS_HOST` has in the GPU host's `.env`, written out: neither your shell nor the remote one has that variable set. On the GPU host itself, copy into that directory without the `<GPU_HOST>:`.
 
-Bake with the LoRA template (`EXAMPLE_TEMPLATE`, patched as above), `--lora <name> --lora-weight 0.5`, and the LoRA's trigger word in `--prompt`. At 0.8 the Fantasy Map LoRA starts to fight the ControlNet (shorelines soften); 0.5 keeps its style with crisp geometry.
+Bake with the patched LoRA template (`--workflow /data/recipes/atlas-lora.json`, rendered from `EXAMPLE_TEMPLATE` above), `--lora <name> --lora-weight 0.5`, and the LoRA's trigger word in `--prompt`. At 0.8 the Fantasy Map LoRA starts to fight the ControlNet (shorelines soften); 0.5 keeps its style with crisp geometry.

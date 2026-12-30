@@ -89,14 +89,19 @@ on (`server.read_only: false`); see [api.md](api.md#auth-model) for the whole mo
 | Status | Why |
 |---|---|
 | 200 | Accepted; the body lists each event's outcome. |
-| 400 | The `Host` isn't an IP, `localhost` or a `server.trusted_hosts` name, or a plugin source couldn't parse the body. |
-| 401 | Missing or wrong token. Also the answer for an unknown or polled source unless the caller holds the server token, so source names can't be probed. |
-| 403 | `server.read_only` is on, or a browser sent it from another origin not in `server.allowed_origins`. |
+| 400 | A plugin source couldn't parse the body. |
+| 401 | Missing or wrong token. With a server token configured, also the answer for an unknown or polled source, unless the caller holds that token. |
+| 403 | The `Host` is missing or isn't an IP, `localhost` or a `server.trusted_hosts` name, `server.read_only` is on, or a browser sent it from another origin not in `server.allowed_origins`. |
 | 404 | No source by that name (with the server token). |
 | 405 | The source is a poller; it takes no pushes (with the server token). |
 | 413 | Body over 256 KiB. |
 | 422 | Not JSON, more than 100 events, or an envelope is invalid. |
-| 503 | No token is configured for this source (or, for a name that isn't a push source, no server token). |
+| 503 | No token is configured for this source. With no server token configured, also the answer for an unknown or polled source. |
+
+**Probing for names.** To a caller without a token, an unknown or polled name answers exactly as a push source that
+uses the server token does: 401 when that token is configured, 503 when it isn't. A source with its own `token_env`
+answers by its own token, so its name shows when only one of the two is set. With the server
+token and every source's `token_env` variable set, every name answers 401.
 
 ## `json_poll`
 
@@ -141,9 +146,12 @@ mapping text onto it refuses the item):
   used, else a hash of its summary, payload and link. Severity and timestamps stay out of that hash, so a severity
   change is an escalation, not a new event. **Payload must be stable identity** (job name, instance, labels): a
   counter, `age_hours`, or `last_seen` in payload changes the hash every poll, so the inbox sees a new event and
-  resolves the old one instead of a refresh. Prefer `id:` whenever payload can change between polls. Two items that
-  would share a derived id get ids from their whole contents instead, with a warning in the log telling you to set
-  `id`.
+  resolves the old one instead of a refresh. Prefer `id:` whenever payload can change between polls.
+- **Two items that would share a derived id** are told apart by the rest of their contents, with a warning in the log
+  telling you to set `id`. What scout reads as severity, timestamps, `body_md`, speech or the delivery flags is left
+  out, so a change in those keeps the id (unless nothing else tells the items apart). These ids are still
+  second best: any other key that changes (Alertmanager's `updatedAt`, say) makes a new event on each poll, and an
+  item's id changes when another item starts or stops sharing its summary, payload and link. Only `id` avoids that.
 
 **Cleared conditions.** With `resolve_missing: true` (the default), each successful poll is taken as the source's
 whole current state: its open events that the response no longer lists are resolved. A failed poll, one where
