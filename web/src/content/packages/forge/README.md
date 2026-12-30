@@ -86,7 +86,7 @@ only under the `-train` suffix (`ghcr.io/smk762/argus-forge:<version>-train`, `:
 `latest`/`<version>` stay the ~200 MB config-renderer and nobody pulls a multi-GB image by accident.
 
 ```bash
-docker run --rm --init --gpus all --shm-size=8g \
+docker run --rm --gpus all --shm-size=8g \
   -e ARGUS_FORGE_READONLY=0 -e ARGUS_FORGE_API_TOKEN \
   -p 127.0.0.1:8103:8103 -v /path/to/out:/data/out \
   ghcr.io/smk762/argus-forge:latest-train
@@ -103,6 +103,22 @@ docker run --rm --init --gpus all --shm-size=8g \
   ufw-style host firewalls, so "the firewall will catch it" is not a safety net.
 - **kohya only.** OneTrainer is driven from its own UI, and the diffusers `train.sh` expects a diffusers
   examples checkout (`DIFFUSERS_SCRIPT`) this image doesn't carry.
+- **The trainer's location is the server's setting.** Set `SD_SCRIPTS_DIR` / `DIFFUSERS_SCRIPT` in forge's own
+  environment: a `POST /run` whose `env` names either is a 400, since they choose the code that runs. `HF_HOME` is refused
+  too: `accelerate launch` reads a config file under it that can replace the training script. The CLI's `run --env`
+  still takes all three.
+- **The trainer inherits a listed set of variables, not forge's whole environment**: `PATH`, `HOME`, locale, proxies
+  and CA bundles, the loader and Python set-up, `SD_SCRIPTS_DIR` / `DIFFUSERS_SCRIPT`, and the `CUDA_*`, `NCCL_*`,
+  `TORCH_*`, `HF_*`, `ACCELERATE_*`, `WANDB_*` and similar families (`runner.is_trainer_env` is the list). Anything else
+  stays with forge. On the CLI, `argus-forge run --pass-env NAME` passes on one more variable from your shell; a
+  suite credential is refused there too.
+- **Don't pass `--init` or set `init: true`.** The image has its own init, whose environment the trainer can't read.
+  Docker's would be PID 1 instead, and trainer code could read forge's tokens from `/proc/1/environ`. Forge logs
+  `run_parent_exposes_secrets` when a run starts that way.
+  `docker exec` and an in-container healthcheck expose them too, for as long as they run.
+- **On a bare host the trainer is you.** Forge closes its own process to the trainer, but trainer code can still
+  read your files, the suite settings file among them, and any shell that exported a token. Run it in the container
+  to keep them apart.
 - The base checkpoint downloads from Hugging Face on first run; mount a cache at `.cache/huggingface` in the
   `forge` user's home to keep it across containers (docker-compose.yaml has the `hf-cache` volume with the full
   path, commented out), and `--shm-size` spares the dataloader docker's 64 MB `/dev/shm` default (the compose
@@ -218,7 +234,8 @@ Without the fence, `POST /config` would forge a tree into any directory the call
 `/data/out`. The **CLI is unconstrained** by design — it is your own shell, not a request.
 
 Containment is decided on the fully resolved path, so a symlink pointing out of the root is refused rather
-than followed, and the root itself is not a valid `export_dir` (a blank field would otherwise mean "treat
+than followed. That holds inside an export too: a linked `forge/`, `metadata.jsonl` or `manifest.jsonl` is a 400, and
+the diffusers trainer ignores a linked `.txt`. The root itself is not a valid `export_dir` either (a blank field would otherwise mean "treat
 the whole shared volume as one dataset"). The path handed to the emitters keeps *your* spelling, though —
 `path_map` prefixes are matched against it, so a symlinked root like `/data/out -> /mnt/<NAS>/out` still
 rewrites correctly. The manifest's `abs_path` caption sources are fenced to the same root: forge will not
@@ -342,7 +359,8 @@ A `dry_run` is exempt both ways: it takes no GPU lease and starts no process, so
 real run. After a restart nothing stale blocks: a run that was in flight when forge went away is restored
 `failed` (or saved `cancelled` by a graceful stop), so it is not active. A host whose GPU broker can place several
 runs at once (several GPUs behind argus-iris) can raise the limit with `ARGUS_FORGE_MAX_ACTIVE_RUNS` (default 1;
-an unparseable or sub-1 value falls back to 1); the 409 then names the oldest active run.
+an unparseable or sub-1 value falls back to 1); the 409 then names the oldest active run. Below the raised limit, a
+second run of the same export with the same trainer is still a 409, naming that run: both would write the same output.
 
 > The local CLI `argus-forge run` streams live in your terminal and is independent of the server registry.
 
