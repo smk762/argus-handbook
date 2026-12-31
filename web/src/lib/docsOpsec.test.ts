@@ -371,6 +371,24 @@ describe("imageOpsecFindings", () => {
     expect(rules(`data:text/plain;base64,${Buffer.from("host <GPU_HOST> in /data/models").toString("base64")}`)).toEqual([]);
   });
 
+  // Audit pack-argus-handbook-c27aa3eed2: SVG editors wrap base64 with `&#10;`, and the payload was cut at the first one.
+  it("reads a data URI written with XML character references", () => {
+    const rules = (svg: string) => imageOpsecFindings("a.svg", Buffer.from(svg), ["acme-internal"]).map((f) => f.rule);
+    const embed = (text: string) => png(chunk("IHDR", Buffer.alloc(13)), chunk("tEXt", Buffer.from(`Comment\0${text}`))).toString("base64");
+    const wrapped = (base64: string, newline: string) => base64.replace(/.{76}/g, `$&${newline}`);
+    const secret = embed(`${"a clean caption ".repeat(8)}acme-internal`);
+    for (const newline of ["&#10;", "&#13;&#10;", "&#9;", "&#xA;", "&#xa;", "&#x0D;&#x0A;", "&#x9;", "&#10;     "]) {
+      const svg = `<svg><image xlink:href="data:image/png;base64,${newline}${wrapped(secret, newline)}"/></svg>`;
+      expect(rules(svg), newline).toEqual(["denylist"]);
+    }
+    // The same in the URI's head, and in a percent-encoded payload.
+    expect(rules(`<svg><image href="data:image&#47;png;base64&#44;${secret}"/></svg>`)).toEqual(["denylist"]);
+    expect(rules(`<svg><image href="data:image/svg+xml,&#37;3Ctext%3Eacme&#37;2Dinternal%3C/text%3E"/></svg>`)).toEqual(["denylist"]);
+    // A reference past the last code point is not XML; it must not stop the gate.
+    expect(rules(`<svg><text>&#x110000;</text><image href="data:image/png;base64,${wrapped(secret, "&#10;")}"/></svg>`)).toEqual(["denylist"]);
+    expect(rules(`<svg><image href="data:image/png;base64,${wrapped(embed("a clean caption ".repeat(8)), "&#10;")}"/></svg>`)).toEqual([]);
+  });
+
   it("scans every printable run of a format it cannot parse", () => {
     expect(imageOpsecFindings("a.gif", Buffer.from("GIF89a\0\0comment /srv/host/x\0"), []).map((f) => f.rule)).toEqual(["server-path"]);
   });
