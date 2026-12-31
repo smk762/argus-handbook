@@ -27,7 +27,7 @@ describe("check-inbound.mjs", () => {
 
   afterAll(() => rmSync(out, { recursive: true, force: true }));
 
-  const run = (dir: string) => spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
+  const run = (dir: string) => spawnSync(process.execPath, [SCRIPT, dir], { cwd: WEB, encoding: "utf8" });
 
   // Audit pack-argus-handbook-b6585b1ad9: an absolute out-dir was looked up under web/.
   it("reads an absolute out-dir as it is, and a relative one from web/", () => {
