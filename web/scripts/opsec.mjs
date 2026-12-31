@@ -271,6 +271,14 @@ function percentDecoded(text) {
   return Buffer.from(latin1.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))), "latin1");
 }
 
+/** XML with its numeric character references (`&#10;`, `&#xA;`) decoded. One past the last code point stays as it is. */
+function charRefsDecoded(xml) {
+  return xml.replace(/&#(?:x([0-9a-f]+)|([0-9]+));/gi, (ref, hex, dec) => {
+    const code = hex ? parseInt(hex, 16) : parseInt(dec, 10);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : ref;
+  });
+}
+
 // The head of a `data:` URI: an optional type (a browser takes a malformed one, `text`, as text), any parameters, and the comma.
 const DATA_URI = /data:(?:[a-z0-9.+-]+(?:\/([a-z0-9.+-]+))?)?((?:;[^,;:"'<>]*)*),/gi;
 
@@ -279,11 +287,14 @@ const DATA_URI = /data:(?:[a-z0-9.+-]+(?:\/([a-z0-9.+-]+))?)?((?:;[^,;:"'<>]*)*)
  * payload with a percent-escape in it, whatever its type. A percent-encoded
  * payload is read on to the next `data:` URI, not to its closing quote: which
  * quote closes it depends on how it was written, and stopping early would leave
- * the rest unread. Reading too far can only report a hit twice.
- * @param {string} source
+ * the rest unread. Reading too far can only report a hit twice. Character
+ * references are decoded first, as an XML parser does: editors wrap base64 with
+ * `&#10;`, which would otherwise end the payload.
+ * @param {string} xml
  * @returns {{ ext: string, bytes: Buffer }[]}
  */
-function embeddedFiles(source) {
+function embeddedFiles(xml) {
+  const source = charRefsDecoded(xml);
   const out = [];
   const heads = [...source.matchAll(DATA_URI)];
   heads.forEach((head, i) => {

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The docs gate reads an image embedded in an SVG whose base64 is wrapped with `&#10;`; it stopped at the first line.
 - The Trainers page's `docker run` no longer passes `--init`. With forge 0.6.0, docker's init exposes `ARGUS_FORGE_API_TOKEN` to training code.
 - The Trainers page's `docker run` works with current forge: it passes `ARGUS_FORGE_API_TOKEN`, which forge needs for every write, and no longer mounts a Hugging Face cache where forge doesn't look.
 - A late staging deploy of an older `dev` commit no longer takes the pending slot of the tip's deploy and then skips itself.
