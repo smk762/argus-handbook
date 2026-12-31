@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- CI fails on dead files, exports and dependencies in `web/` (`npm run knip`, smk762/argus-ci#245).
 - A push to `main` is checked to be an ancestor of `dev`, matching the fast-forward `CLAUDE.md` "Branches" requires.
 
 ## [0.3.2] - 2026-12-27

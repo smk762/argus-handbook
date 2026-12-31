@@ -23,7 +23,7 @@ npx serve out      # look at the built site
 |---|---|
 | `npm run dev` | Dev server on :3000. |
 | `npm run build` | Static export to `out/`, then `scripts/jsonld.mjs` writes JSON-LD into every docs page, and `scripts/csp.mjs` adds a hash-based CSP to every page and writes `out/_headers`. |
-| `npm run lint` / `npm run typecheck` | ESLint, `tsc --noEmit`. |
+| `npm run lint` / `npm run knip` / `npm run typecheck` | ESLint, dead files, exports and dependencies, `tsc --noEmit`. |
 | `npm test` | Vitest: the service and package registries, the doc renderer, every in-site link and anchor, and the opsec gate over every page. |
 | `npm run docs:check` | Offline: the imported package docs match `schema/docs.json` and pass the opsec gate. |
 | `npm run docs:pull` | Network: re-import every package's docs at its `dev` HEAD (`npm run docs:pull -- lens` for one). |

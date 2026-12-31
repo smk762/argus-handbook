@@ -58,6 +58,9 @@ jobs:
 
       - run: npm run lint
 
+      # Dead files, exports and dependencies (web/knip.json).
+      - run: npm run knip
+
       - run: npm run typecheck
 
       # Includes the docs opsec gate over every page (src/lib/docsOpsec.test.ts).

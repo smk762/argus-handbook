@@ -37,6 +37,7 @@ npm ci
 npm run dev            # next dev on :3000
 npm run build          # static export to out/, then scripts/jsonld.mjs (JSON-LD) and scripts/csp.mjs (per-page CSP + out/_headers)
 npm run lint           # eslint
+npm run knip           # dead files, exports and dependencies
 npm run typecheck      # tsc --noEmit
 npm test               # vitest: registries, renderer, links and anchors, opsec gate
 npm run docs:check     # offline: the imported docs match schema/docs.json and pass opsec
