@@ -22,7 +22,7 @@ Neither role can act as the other. The moderator token can't sign as the owner, 
 
 A review records the role, the decision (`approved` or `rejected`), who decided, when, an optional note, and the **sha256 of the card image** it was about.
 
-- The decision is refused (409) if the card was redrawn after the reviewer was shown it. The owner's signed challenge names the image. The moderator's client sends it as `image_sha256`; a client that leaves it out decides on whatever image the draft has when the request arrives.
+- The decision is refused (409) if the card was redrawn after the reviewer was shown it. The owner's signed challenge names the image. The moderator's client must send it as `image_sha256`, the hash of the image it showed; a decision without it is refused (422). `argus-mint review` takes no hash: it decides on the image in the draft directory when it runs.
 - Each role decides **once per image**. A second review by the same role on the same image is refused.
 - A **rejection closes that image**. No more reviews and no publishing for it. To go on, render a new draft, or the owner edits the card (below), which makes a new image.
 - If the image changes, earlier reviews **stop counting**. They stay in the draft's history, but a new image needs both approvals again.
@@ -49,7 +49,7 @@ Only the owner changes a card; the moderator approves or rejects. The owner may 
 
 - is signed like a review: a challenge with `{"action": "edit", "edit": {…}}`, whose resources also include the sha256 of the exact edit, so the signature covers those changes and nothing else;
 - redraws the card on the same art, with the same frame (checked by hash);
-- makes a new image, so **both approvals are needed again**, while the old reviews stay as history;
+- makes a new image, so **both approvals are needed again**, while the old reviews stay as history. This holds even when the picture looks the same (say, only the cut-off end of a long bio changed): the PNG holds the number of the edit, so its sha256 always changes;
 - is recorded in the draft's `edits`: who changed which fields, and the new image's sha256;
 - works on an unpublished framed card (pending, rejected or approved), never on a published one, a teaser, or an unframed card.
 

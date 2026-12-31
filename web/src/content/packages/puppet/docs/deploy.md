@@ -126,18 +126,20 @@ to the service's `environment:`.
 | `ARGUS_PUPPET_DATA_ROOT` | unset | The only root a caller-supplied path may fall under. Unset: `POST /pose/scan`, and `/stats` or `/compare` given a `path`, refuse (409) |
 | `ARGUS_PUPPET_READ_ONLY` | off | Refuse every state-changing request (see below) |
 | `ARGUS_PUPPET_CORS_ORIGINS` | none | Browser origins allowed to call the API, comma-separated |
-| `ARGUS_PUPPET_TRUSTED_HOSTS` | none | Host names (no port) that requests may reach puppet by, and a page may be served from and still write to its own server. IPs, `localhost`, `puppet` and `argus-puppet` need none |
+| `ARGUS_PUPPET_TRUSTED_HOSTS` | none | Host names (no port) that requests may reach puppet by, and a page may be served from and still write to its own server. IPs and `localhost` need none; `puppet` and `argus-puppet` are exempt from the Host check only (the origin guard still needs a listed name) |
 | `ARGUS_PUPPET_MAX_UPLOAD_BYTES` | 52428800 (50 MiB) | Largest accepted upload |
 | `ARGUS_PUPPET_MAX_PIXELS` | 40000000 | Largest accepted image, in pixels |
 | `ARGUS_PUPPET_MAX_PEOPLE` | 20 | People kept per image, highest detector score first (1 to 500) |
 | `ARGUS_PUPPET_DET_THRESHOLD` | 0.3 | Person-detector score threshold |
 | `ARGUS_PUPPET_NMS_IOU` | 0.45 | Detector non-maximum-suppression IoU |
-| `ARGUS_PUPPET_MAX_SCAN_IMAGES` | 2000 | Images one `POST /pose/scan` processes. The rest are skipped |
+| `ARGUS_PUPPET_MAX_SCAN_IMAGES` | 2000 | Images one `POST /pose/scan` poses. The rest are skipped |
 | `ARGUS_PUPPET_POSE_CONCURRENCY` | 2 | `POST /pose` calls in flight at once, and separately `POST /stats`, `/compare` and `/render` calls together (1 to 64). Past it a call gets 503 with `Retry-After` |
 | `ARGUS_PUPPET_MAX_SET_RESULTS` | 5000 | Poses in one set of `POST /stats` or `/compare` (the distance matrix grows with the square). Past it: 413 |
 | `ARGUS_PUPPET_MAX_JSON_BYTES` | 134217728 (128 MiB) | Largest JSON body `POST /stats` and `/compare` accept (`/render` takes at most 4 MiB), and with it the people one body may carry (this / 2048). Past it: 413 |
 | `ARGUS_PUPPET_BODY_TIMEOUT_S` | 60 | Seconds any `POST` body may take to arrive, upload or JSON. Past it: 408, the connection is closed and the call's admission slot is freed, so a slow client cannot hold one |
 | `ARGUS_PUPPET_AGE_URL` | unset | argus-curator's base URL, for `argus-puppet library build --age-check` only. Unset: the suite-wide `ARGUS_CURATOR_URL` is used (environment, then the [suite settings file](#the-suite-settings-file)); `off` ignores that too. Neither set: the check cannot run and nothing is sent ([index.md](index.md#privacy-and-the-age-fail-safe)). A value that is not an absolute `http(s)` URL is a configuration error at startup, naming the variable |
+| `ARGUS_PUPPET_AGE_SOURCES` | `mivolo` | Age estimators, comma-separated, whose answer the age check accepts, as curator names them in `source`. Any other answer excludes the image |
+| `ARGUS_CURATOR_API_TOKEN` | unset | argus-curator's token, sent with each age check. A curator that requires it refuses the check without it. Not sent over plain `http://` unless the host is loopback or named in `ARGUS_PLAIN_HTTP_KEY_HOSTS`. Keep it in the [suite settings file](#the-suite-settings-file): `compose.yaml` does not pass it from a `.env` |
 
 The image also sets `ARGUS_GPU_TENANT_MANIFEST=/app/gpu-tenant.yaml` (see [GPU sharing](#gpu-sharing-argus-iris)).
 

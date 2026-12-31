@@ -18,12 +18,12 @@ Do not rebuild these.
 
 - **ComfyUI** (`:8188`) generates. Darkroom sends it a workflow and collects the image over the websocket. Image-to-image needs one custom node of darkroom's own, `DarkroomLoadImageBase64` (vendored in `comfyui/`), which reads the input image from a base64 string in the graph instead of from ComfyUI's `input/` folder. Inpainting also needs `DarkroomLoadMaskBase64`, in the same file, which does the same for the mask.
 - **Ollama** (`:11434`), optional, expands a short prompt. It is never a guard.
-- **SingGuard server**: agent-composer's `/api/guard/check` (`:9150`, Ollama GGUF `SingGuard-4b`). It accepts `input`, an optional `image_base64`, `input_role`, `policy` text and `thinking` (`fast`, `fast-slow`, `slow`, `cascade`), and answers `{safe, verdict, rule, rule_text, explanation, categories, model, thinking, elapsed_ms}`. A text-only check (no image) is how pre-flight works. Darkroom depends on that PR (agent-composer #4) being merged. A separate argus moderation-service package may replace it later; the client must not care which.
+- **SingGuard server**: argus-retina's `/api/guard/check` (`:8134`, `SingGuard-4b`). It accepts `input`, an optional `image_base64`, `input_role`, `policy` text and `thinking` (`fast`, `fast-slow`, `slow`, `cascade`), and answers `{safe, verdict, rule, explanation, categories, model, thinking, elapsed_ms}`. A text-only check (no image) is how pre-flight works. Darkroom reaches it only through cortex's `SingGuardClient`, so any server that answers this contract will do.
 - **NudeNet server**, over HTTP. Never imported (AGPL).
-- **argus-cortex** (`>=0.4.6,<0.5`):
+- **argus-cortex** (the version `pyproject.toml` pins):
   - `moderation.SingGuardClient` / `NudeNetClient` / `exposed_score`.
-  - New in 0.4.2: `SingGuardClient.check_text()`, and `moderation.policies`: the named policy texts (moved from curator's `guard.py`) and the per-policy table of illegal rules.
-  - `server.WriteGuard` / `cross_site_refuse` / `env_flag`.
+  - `SingGuardClient.check_text()`, and `moderation.policies`: the named policy texts (moved from curator's `guard.py`) and the per-policy table of illegal rules.
+  - `server.WriteGuard` / `HostGuard` / `BodyCap` / `cross_site_refuse` / `env_flag`.
   - `wire.make_versioned_base` and `render_schema` for the record's wire schema.
 - **curator's face and age pipeline** (`argus_curator.faces.detect_faces`, `argus_curator.mivolo`). It is optional, behind darkroom's `[age]` extra, which pulls `argus-curator[faces]` and runs in process. `detect_faces` takes `(rel, abs, bytes)` items, so the image is judged from memory and nothing is written to disk. MiVOLO needs its ONNX file (`mivolo-convert`). When the extra or the weights are missing, the age check is skipped and `/health` says so.
 - **proof's generation models.** `ModelRef`, `LoRARef` and `SamplingParams` already describe a reproducible run. Darkroom copies their field names exactly and does not import proof. They move into cortex with the ComfyUI transport later, and identical fields make that move a rename.
@@ -280,7 +280,7 @@ A deleted record has no pixels, thumbnail or preview of any kind; those would be
 ```
 safelight :3000 ──▶ argus-darkroom :8106 ──▶ ComfyUI :8188
                      record store            Ollama :11434 (optional)
-                     output root             SingGuard :9150 (agent-composer)
+                     output root             SingGuard :8134 (argus-retina)
                                              NudeNet
                                              argus-puppet :8220 (optional, pose input)
 ```
@@ -302,7 +302,7 @@ The package is scaffolded from `argus-pkg-template` with the CLI, server and Doc
 - `GET /archive`: a streamed zip of every record (JSON), every stored image and every depth map, which means passed and review images only, because deleted and omitted ones were never written. It is read-only and always available.
 - `POST /purge`: deletes every record and stored image, and clears darkroom's prompts from ComfyUI's history. A clean slate. It exists only when `ARGUS_DARKROOM_DEVMODE=1`, and answers 404 otherwise, so hiding the button is not the only thing preventing a purge. The body must be `{"confirm": "purge"}`. A purge during a generation gets HTTP 409. `/health` reports `devmode`.
 - `POST /purge/{id}`: deletes one record and its stored image, with the same confirm body, the same refusal during a generation, and the same 404 without `ARGUS_DARKROOM_DEVMODE=1`. Refused and deleted records are the audit trail, so outside devmode a record can only lose its image, through `DELETE /record/{id}`.
-- `WriteGuard` and `cross_site_refuse` from cortex. CORS allows reads by default; writes are allowed only from the configured origins (`ARGUS_DARKROOM_CORS_ORIGINS`).
+- `WriteGuard` and `cross_site_refuse` from cortex. CORS allows reads by default; writes are allowed only from the configured origins (`ARGUS_DARKROOM_CORS_ORIGINS`). `HostGuard` refuses every request, reads included, under a DNS name not in `ARGUS_DARKROOM_TRUSTED_HOSTS`, and `BodyCap` bounds a request body.
 
 **Config** (`ARGUS_DARKROOM_*`): `COMFYUI_URL`, `OLLAMA_URL` (empty turns expansion off), `OLLAMA_MODEL`, `PUPPET_URL` (empty: no pose input), `POSE_CONTROLNET` (the ControlNet a pose input uses by default), `SINGGUARD_URL`, `NUDENET_URL`, `POLICY`, `THINKING` (default `cascade`), `OUTPUT_ROOT`, `MODELS_ROOT`, `DEFAULT_CHECKPOINT` (default `sdxl`: an exact name, or a folder for the first model in it), `WORKFLOW` (a template file for every checkpoint, or a directory of `<family>.json` / `<family>+lora<N>.json` templates, each optionally ending `+img2img` or `+inpaint`, chosen per request by the checkpoint's top-level folder, LoRA count and whether there is an input image and a mask; nothing fitting is a 400, never a substitute), `ALLOW_NSFW`, `DEVMODE`, `READ_ONLY` (403 on every write, `POST /preflight` included, because a pre-flight spends a SingGuard call). Every variable is declared in `declared.py`, which `.env.example` is generated from, and read from the environment, then the suite file. The flags are read with cortex's `env_flag`, which refuses a mistyped value as a configuration error instead of reading it as off. The backend URLs are found with cortex's `peers` (darkroom's variable, then the suite-wide `ARGUS_<PEER>_URL`); a malformed one is a configuration error, never "not configured". With no usable SingGuard URL (unset, `off` or malformed) the CLI exits and the server starts closed: it builds no engine and no backend client, `/health` is `degraded` with a failed `singguard` check that names the variables, the records and images already released can be read and removed, and every other route answers 503. Darkroom never runs unguarded.
 
@@ -341,7 +341,7 @@ Deferred until before a public launch:
 
 ## Build order
 
-The order the first release was built in, kept for its reasoning. Steps 1 to 7 are done. Step 8 is still open: darkroom still has its own ComfyUI client.
+The order the first release was built in, kept for its reasoning: the versions and ports in it are of that time. Steps 1 to 7 are done. Step 8 is still open: darkroom still has its own ComfyUI client.
 
 1. **Cortex 0.4.2**, a separate PR in argus-core: `check_text()` and `moderation.policies` (the texts, the illegal table and `mode()`). Curator then imports its policies from cortex (a PR into curator `dev`).
 2. **Engine without generation.** Assemble the prompt, frame it, run pre-flight, compute the outcome table and write records, all tested against fakes. Run the pre-flight evaluation against :9150.

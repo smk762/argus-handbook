@@ -7,7 +7,12 @@ test fails if it drifts, so edit the model's descriptions, not this file. For a 
 ## How the file is read
 
 - **Strict.** An unknown key, at any level, is an error, and so is a bad value. Scout refuses to start on an
-  invalid `scout.yaml` and `argus-scout check config` names each problem by its dotted path.
+  invalid `scout.yaml` and `argus-scout check config` names each problem by its dotted path. That covers `sources`
+  and `channels` entries of the kinds scout validates itself: `webhook`, `json_poll`, `suite_status` and `text`.
+- **One exception: plugin entries.** An entry of any other kind (`snapcast`, `mask`, an installed plugin's, or one
+  scout doesn't know) is validated by its plugin. A bad one is logged and left out, and scout starts without it, so
+  run `check config` after an edit: it fails and names the entry. A missing `kind` or `name`, or a name used twice,
+  still stops scout.
 - **Forgiving below it.** The policy files under `files` are reloaded while scout runs, and a bad edit to one
   falls back to defaults (or skips the bad rule) and is logged, so a typo can't stop status updates.
 - **Paths** that are relative resolve against the directory `scout.yaml` is in, so a config directory can be
@@ -92,7 +97,7 @@ memory:
 
 The keys every source has. A source plugin's `config_model` subclasses this (see `argus_scout.sources`), narrowing `kind` to its own name and adding its own keys.
 
-A list. Every entry has these keys; each kind adds its own below. A bad entry fails only itself (and `argus-scout check config`): the other sources still load. Guide: [sources.md](sources.md).
+A list. Every entry has these keys; each kind adds its own below. A bad entry of a built-in kind stops scout from starting; one of a plugin's kind (or an unknown kind) is left out and the other sources still load. `argus-scout check config` reports both. Guide: [sources.md](sources.md).
 
 | Key | Type | Default | Constraints | Description |
 |---|---|---|---|---|
@@ -187,7 +192,7 @@ The severity of each suite condition's status event. The heartbeat policy decide
 
 The keys every channel has. A channel plugin's `config_model` subclasses this (see `argus_scout.channels`), narrowing `kind` to its own name and adding its own keys.
 
-A list. Every entry has these keys; each kind adds its own below. A bad entry fails only itself: the other channels still load. Guide: [channels.md](channels.md).
+A list. Every entry has these keys; each kind adds its own below. A bad `text` or `webhook` entry stops scout from starting; one of any other kind is left out and the other channels still load. `argus-scout check config` reports both. Guide: [channels.md](channels.md).
 
 | Key | Type | Default | Constraints | Description |
 |---|---|---|---|---|
@@ -226,7 +231,7 @@ POST each message as JSON to `url` (only that host is allowed).
 |---|---|---|---|---|
 | `kind` | `webhook` | required |  | Selects this kind. |
 | `url` | URL | required |  | Where to POST. Only this scheme, host and port are contacted (a LAN receiver is fine); redirects are never followed. |
-| `token_env` | env var name or null | `null` |  | Env var holding a bearer token to send. Unset: no Authorization header. |
+| `token_env` | env var name or null | `null` |  | Env var holding a bearer token to send. Requires `https`, `http` to loopback, or a host listed in `ARGUS_PLAIN_HTTP_KEY_HOSTS`. Unset: no Authorization header. |
 | `secret_env` | env var name or null | `null` |  | Env var holding an HMAC-SHA256 key; set, every POST carries an `X-Scout-Signature` header. |
 | `retries` | integer | `2` | >= 0, <= 5 | Retries after a failed attempt (connection error, 408, 429 or 5xx). Any other 4xx is final and permanent: the redelivery sweep won't retry it either. |
 | `backoff` | number | `1.0` | >= 0, <= 60 | Seconds before the first retry; doubles each time, up to 60. |
@@ -305,7 +310,7 @@ channels:
 `sources` and `channels` entries of any other `kind` belong to an installed plugin (entry-point groups
 `argus_scout.sources` and `argus_scout.channels`). Here only `kind` and `name` are checked and every other key is
 kept; the plugin's own `config_model` then validates the whole entry, with paths resolved against the config's
-directory like the built-in kinds. An unknown kind, or an entry its plugin rejects, fails only that entry and is
+directory like the built-in kinds. An unknown kind, or an entry its plugin rejects, disables only that entry and is
 reported by `argus-scout check config`. `snapcast` and `mask` are built-in plugin kinds of this sort, validated by
 the models above. Writing one: [sources.md](sources.md#writing-a-source-plugin) and
 [channels.md](channels.md#writing-a-channel-plugin).
@@ -366,7 +371,7 @@ Guide: [narrative.md](narrative.md).
 | `backend` | `ollama` \| `openai` \| `anthropic` | required |  | `ollama` (Ollama's `/api/chat`), `openai` (any OpenAI-compatible `/chat/completions`) or `anthropic` (the Claude Messages API). |
 | `base_url` | URL | required |  | The model server. For `openai`, include the API prefix: `http://llm:8000/v1`. For `anthropic`, `https://api.anthropic.com/v1`. |
 | `model` | text | required |  | The model name the server knows it by. |
-| `api_key_env` | env var name or null | `null` |  | Env var holding an API key, sent as a bearer token (hosted backends). Unset: no key. |
+| `api_key_env` | env var name or null | `null` (required for `anthropic`) |  | Env var holding an API key (bearer token for `openai`/`ollama`; `x-api-key` for `anthropic`). Required when `backend: anthropic` (enforced by `check config`); optional for other backends (unset: no key). |
 | `timeout` | number | `120.0` | > 0 | Seconds before one model call gives up. |
 | `max_tokens` | integer or null | `null` | > 0 | Most tokens one report may generate, every kind. Unset: per kind, 800 for `morning` and `evening`, 400 for `status`, each capped at half of `context_tokens`. Set, it may be at most half of `context_tokens`: the rest is the prompt's. |
 | `context_tokens` | integer | `3072` | >= 1024 | The model's context window; prompts are cut to fit it with the output. |
@@ -482,7 +487,7 @@ Guide: [api.md](api.md).
 | `port` | integer | `8400` | >= 1, <= 65535 | TCP port (`serve --port` overrides it). |
 | `read_only` | boolean | `true` |  | Refuse every state-changing route (webhook pushes included). Turn off only once a token is set. |
 | `allowed_origins` | list of text | `[]` |  | Browser origins on *another* host trusted to make writes (`https://ui.example`). No `Origin` header (curl, scripts) and a same-host origin whose host is an IP, `localhost` or in `trusted_hosts` are always allowed; any other cross-origin write is refused. |
-| `trusted_hosts` | list of text | `[]` |  | Host names (no scheme or port) scout may be reached by, as in `http://scout.lan:8400`. Every request whose `Host` is not an IP address, `localhost` or listed here is refused with a 400, so a DNS-rebinding page can't read the API. A name listed here is also trusted as a same-host `Origin` for writes. `/health` and `/metrics` answer any `Host`. |
+| `trusted_hosts` | list of text | `[]` |  | Host names (no scheme or port) scout may be reached by, as in `http://scout.lan:8400`. Every request whose `Host` is not an IP address, `localhost` or listed here is refused with a 403, so a DNS-rebinding page can't read the API. A name listed here is also trusted as a same-host `Origin` for writes. `/health` and `/metrics` answer any `Host`. |
 | `token_env` | env var name or null | `ARGUS_SCOUT_API_TOKEN` |  | Env var holding the bearer token for write routes. Unset or empty means every write route is closed. |
 | `read_auth` | boolean | `false` |  | Require the same bearer token on the read API (`/api/*` GETs and `/wall`). Off by default: scout binds to loopback, where reaching the port is already host access. Turn it on before binding anywhere else. `/health` and `/metrics` stay open either way. |
 

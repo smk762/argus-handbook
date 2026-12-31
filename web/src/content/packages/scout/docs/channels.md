@@ -1,8 +1,13 @@
 # Delivery channels
 
 Scout delivers every report it writes (scheduled briefings and status reports) to the channels in `scout.yaml`.
-Channels only deliver: none of them acts on a monitored host, and the only outbound HTTP is to a channel's own
-configured URL, through `argus_cortex.net`. Every key is also listed in the [config reference](config.md#channels).
+Channels only deliver: none of them acts on a monitored host. HTTP delivery channels (`webhook`, and `mask` over
+`transport: http`) contact only their own configured URL through `argus_cortex.net.afetch`; `mask` over
+`transport: websocket` resolves its configured host once and checks the addresses with `argus_cortex.net.check_url`
+(and may read its URL from `ARGUS_MASK_URL`); `snapcast` uses TCP JSON-RPC to its configured host. When voice channels
+are enabled, scout also contacts `services.echo` (argus-echo, configured by `url` or the suite-wide `ARGUS_XTTS_URL` /
+`ARGUS_TTS_URL` variables through `argus_cortex.peers`) for `GET /health` and `POST /synthesise/stream`, also
+through `argus_cortex.net.afetch`. Every key is also listed in the [config reference](config.md#channels).
 
 ```yaml
 channels:
@@ -48,6 +53,9 @@ names its worst item), and it counts as `quiet_exempt` when any item in it is.
   report again (a retry, the CLI, a restart) skips the channels that already have it. `--force` sends again anyway;
   when a forced send succeeds, the store records it with `INSERT OR IGNORE`, keeping the existing `ok` row so the
   one-successful-row invariant still holds (a failed forced send still appends a failure row).
+  A forced copy carries the **same `delivery_id`** as the first, so a webhook receiver that drops repeats answers 2xx
+  and does nothing with it for as long as it remembers that id. Scout then reports the send as delivered. To have the
+  receiver handle a report again, make it forget the id first.
 - **Concurrently and in isolation.** Every channel runs at the same time under its own timeout. A channel that
   fails, hangs or raises is logged, counted (`scout_deliveries{channel,result}` on `/metrics`) and
   recorded as a failure. The other channels are unaffected, and the redelivery sweep (below) tries the failed
@@ -198,7 +206,7 @@ redirect is never followed.
 | Key | Default | Meaning |
 |---|---|---|
 | `url` | required | `http(s)://` URL |
-| `token_env` | unset | Env var holding a token, sent as `Authorization: Bearer <token>` |
+| `token_env` | unset | Env var holding a token, sent as `Authorization: Bearer <token>`. Requires `https`, `http` to loopback, or a host listed in `ARGUS_PLAIN_HTTP_KEY_HOSTS` (otherwise `check config` fails). A plain-HTTP LAN receiver without `token_env` is fine. |
 | `secret_env` | unset | Env var holding an HMAC-SHA256 key, used for `X-Scout-Signature` |
 | `retries` | `2` | Retries after a connection error, a 408, a 429 or a 5xx. Redirects are final. Any other 4xx is final and **permanent**: the redelivery sweep won't retry it either. |
 | `backoff` | `1.0` | Seconds before the first retry. It doubles each time, up to 60. |
@@ -221,19 +229,61 @@ covers the timestamp and the body, so neither can be changed without breaking it
 valid as it is. Two checks close that:
 
 - **Reject an old timestamp.** Five minutes suits the defaults. Scout signs a delivery when it sends it and its
-  retries reuse that timestamp, so allow more if you raise `retries`, `backoff` or `timeout`.
+  retries reuse that timestamp, so raise `window` in the example if you raise `retries`, `backoff` or `timeout`.
 - **Drop repeats by the body's `delivery_id`**, not by `X-Scout-Delivery`. The body is signed and the header is
-  not: someone replaying a request can change the header, but not the id in the body.
+  not: someone replaying a request can change the header, but not the id in the body. You must record each id you
+  accept, and keep it at least until its timestamp is too old to pass. In the example, `seen` is a dict that outlives
+  the request. If several workers take deliveries, keep the ids somewhere they all share, such as a database.
+
+Don't handle a `repeat` again. Scout itself sends a message again when your answer was a 408, a 429 or a 5xx, or never
+arrived in time; any other 4xx is a permanent refusal. So the example ends with the `status` to answer:
+
+- **401** for a bad signature, an old timestamp or a body that isn't a delivery.
+- **200** for a repeat once the first copy has been handled. While the first is still being handled, **503**: a 2xx
+  would stop scout's retries, and the message is lost if handling then fails.
+- **500** when handling fails, after removing the id from `seen`, or the retry looks like a repeat.
+
+`handle` is your own code. `working` is a set of the ids being handled now, and outlives the request as `seen` does.
 
 ```python
-import hashlib, hmac, json, time
-timestamp = request.headers["X-Scout-Timestamp"]  # body: the raw bytes of the request
+import hashlib, hmac, json, os, time
+secret = os.environ["ARGUS_SCOUT_CHAT_SECRET"].encode()  # raw bytes of secret_env
+timestamp = request.headers.get("X-Scout-Timestamp", "")  # body: the raw bytes of the request
+signature = request.headers.get("X-Scout-Signature", "")
 expected = "sha256=" + hmac.new(secret, timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
-ok = (
-    hmac.compare_digest(expected, request.headers["X-Scout-Signature"])
-    and abs(time.time() - int(timestamp)) <= 300
-    and json.loads(body)["delivery_id"] not in seen  # the ids you already took, kept at least as long as the window
-)
+try:
+    ts = int(timestamp)
+except ValueError:
+    ts = None
+now = time.time()
+window = 300  # seconds
+ok = hmac.compare_digest(expected.encode(), signature.encode()) and ts is not None and abs(now - ts) <= window
+repeat = False  # correctly signed, but already taken
+if ok:
+    try:
+        payload = json.loads(body)
+    except (ValueError, UnicodeDecodeError):
+        payload = None
+    ok = isinstance(payload, dict) and isinstance(payload.get("delivery_id"), str)
+    repeat = ok and payload["delivery_id"] in seen
+if not ok:
+    status = 401
+elif repeat:
+    status = 503 if payload["delivery_id"] in working else 200
+else:
+    delivery_id = payload["delivery_id"]
+    for old in [key for key in seen if seen[key] < now]:
+        del seen[old]
+    seen[delivery_id] = ts + window  # required: without it, a captured request can be replayed
+    working.add(delivery_id)
+    try:
+        handle(payload)
+        status = 200
+    except Exception:
+        seen.pop(delivery_id, None)  # so that scout's retry is handled, not taken for a repeat
+        status = 500
+    finally:
+        working.discard(delivery_id)
 ```
 
 ### Payload (`argus-scout.delivery`, schema version 1)
@@ -373,7 +423,7 @@ watching it. It uses mask's published agent contracts: HTTP `POST /push` by defa
 | `wait_ready` | `0` | Seconds to wait for a ready screen. `0` skips at once. |
 | `poll_interval` | `1` | Seconds between readiness checks while waiting |
 | `seed` | `0` | The idle layer's seed |
-| `token_env` | unset | Env var holding a bearer token, for a reverse proxy in front of mask. If it is set in the config but missing from the environment, nothing is sent and the delivery is recorded as a failure, as for a [webhook](#webhook): scout never pushes without the token you configured. |
+| `token_env` | unset | Env var holding a bearer token, for a reverse proxy in front of mask. Requires `https`, `http` to loopback, or a host listed in `ARGUS_PLAIN_HTTP_KEY_HOSTS` (otherwise `check config` fails). If it is set in the config but missing from the environment, nothing is sent and the delivery is recorded as a failure, as for a [webhook](#webhook): scout never pushes without the token you configured. |
 | `timeout` | `120` | Seconds the whole delivery may take. Mask answers a push when the speech ends. |
 | `transport` | `http` | `http` (`POST /push`) or `websocket` (the source socket; `url` stays `http(s)://` and the socket is `ws://` for `http`, `wss://` for `https`). See below. |
 | `cloned_voice_consented` | `false` | websocket only: your attestation that a cloned voice's owner consented. Mask displays that claim. Unset, cloned speech is skipped. See below. |
